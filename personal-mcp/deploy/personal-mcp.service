@@ -1,0 +1,42 @@
+# Personal MCP server (personal-mcp/): OAuth + read-only tools over the logbook's .md pages.
+# Installed by deploy/server/setup.sh; config in /etc/personal-mcp/env, password hash as a systemd credential.
+[Unit]
+Description=Personal MCP server (mcp.<domain>)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/personal-mcp/env
+LoadCredential=password_hash:/etc/personal-mcp/password_hash
+WorkingDirectory=/opt/garmin/personal-mcp
+ExecStart=/opt/garmin/personal-mcp/.venv/bin/python -m pmcp.app
+Restart=always
+RestartSec=5
+
+# Throwaway user; group garmin only to read the code under /opt/garmin (0750).
+DynamicUser=yes
+SupplementaryGroups=garmin
+StateDirectory=personal-mcp
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+# Nothing of the logbook's data or secrets except the published .md pages.
+InaccessiblePaths=-/opt/garmin/.env -/opt/garmin/.garmin_token -/opt/garmin/state -/opt/garmin/data -/opt/garmin/garmin.db -/opt/garmin/notes -/srv/garmin/nginx -/srv/garmin/upload
+# Only shopmate's nginx (docker networks) and local checks may connect.
+IPAddressDeny=any
+IPAddressAllow=localhost 172.16.0.0/12 192.168.0.0/16
+MemoryMax=200M
+
+[Install]
+WantedBy=multi-user.target

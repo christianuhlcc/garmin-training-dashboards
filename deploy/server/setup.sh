@@ -139,6 +139,52 @@ else
   echo "nginx rejected logbook.conf - removed it, shopmate unaffected"; exit 1
 fi
 
+echo "--- personal MCP server"
+# Optional until Terraform has created the DNS name (/garmin/prod/MCP_DOMAIN, shopmate repo logbook.tf).
+MCP_DOMAIN=$(aws ssm get-parameter --name /garmin/prod/MCP_DOMAIN --query Parameter.Value --output text 2>/dev/null || true)
+if [ -z "$MCP_DOMAIN" ] || [ "$MCP_DOMAIN" = None ]; then
+  echo "no /garmin/prod/MCP_DOMAIN - skipping the MCP server"
+else
+  MCP_PORT=8765
+  # Bind to the gateway of shopmate's docker network: reachable from the nginx container, not from outside.
+  MCP_BIND=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.Gateway}}{{"\n"}}{{end}}' "$NGINX" | grep -m1 .)
+  [ -n "$MCP_BIND" ] || { echo "no docker gateway for the nginx container"; exit 1; }
+  [ -x "$APP/personal-mcp/.venv/bin/python" ] || as_garmin "$PY" -m venv "$APP/personal-mcp/.venv"
+  as_garmin "$APP/personal-mcp/.venv/bin/pip" install -q --disable-pip-version-check -r "$APP/personal-mcp/requirements.txt"
+  install -d -o root -g root -m 0700 /etc/personal-mcp
+  umask 077
+  # Same owner password as the logbook (its bcrypt hash); read by systemd as a credential, never by the service user.
+  printf '%s\n' "$HTPASSWD" > /etc/personal-mcp/password_hash
+  cat > /etc/personal-mcp/env <<EOF
+# written by deploy/server/setup.sh - do not edit (rewritten on every deploy)
+PMCP_ISSUER=https://$MCP_DOMAIN
+PMCP_LOGBOOK_DIR=$SRV/site
+PMCP_BIND=$MCP_BIND
+PMCP_PORT=$MCP_PORT
+EOF
+  umask 022
+  install -m 0644 "$APP/personal-mcp/deploy/personal-mcp.service" /etc/systemd/system/
+  systemctl daemon-reload
+  systemctl enable personal-mcp.service >/dev/null 2>&1
+  systemctl restart personal-mcp.service
+  for _ in $(seq 1 30); do curl -fsS "http://$MCP_BIND:$MCP_PORT/healthz" >/dev/null 2>&1 && break; sleep 1; done
+  curl -fsS "http://$MCP_BIND:$MCP_PORT/healthz" >/dev/null || { journalctl -u personal-mcp -n 30 --no-pager; echo "MCP server not healthy"; exit 1; }
+  if ! docker run --rm -v shopmate_letsencrypt:/etc/letsencrypt alpine test -e "/etc/letsencrypt/live/$MCP_DOMAIN/fullchain.pem"; then
+    docker run --rm -v shopmate_letsencrypt:/etc/letsencrypt -v shopmate_certbot-webroot:/var/www/certbot certbot/certbot \
+      certonly --webroot -w /var/www/certbot -d "$MCP_DOMAIN" -m "$CERTBOT_EMAIL" --agree-tos --no-eff-email --non-interactive
+  fi
+  sed -e "s/@MCP_DOMAIN@/$MCP_DOMAIN/g" -e "s/@UPSTREAM@/$MCP_BIND:$MCP_PORT/g" \
+    "$APP/personal-mcp/deploy/mcp.nginx.conf" > "$SRV/nginx/mcp.conf.new"
+  mv -f "$SRV/nginx/mcp.conf.new" "$SRV/nginx/mcp.conf"
+  if docker exec "$NGINX" nginx -t -q; then
+    docker exec "$NGINX" nginx -s reload
+    echo "mcp live: https://$MCP_DOMAIN/mcp"
+  else
+    rm -f "$SRV/nginx/mcp.conf"
+    echo "nginx rejected mcp.conf - removed it, shopmate + logbook unaffected"; exit 1
+  fi
+fi
+
 # Run once now so a code deploy (site templates, metrics) is live right away, not at the next timer run.
 if [ -e "$APP/garmin.db" ]; then
   echo "--- sync + rebuild started (journalctl -u garmin-sync)"

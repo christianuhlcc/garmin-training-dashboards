@@ -13,6 +13,7 @@ into a local SQLite database. Use this file to understand what is where before q
 | `weekly_review.py` | Once per completed ISO week: builds a brief (`garmin-dashboards/src/weekly_brief.py`), asks `claude -p` with the skill `.claude/skills/weekly-training-review` and stores the review in table `weekly_reviews` + `data/weekly_reviews/<week>.{md,json}`. Run with `garmin-dashboards/.venv/bin/python`. Sends the brief to Anthropic. |
 | `notes_import.py` | Parses the hand-written strength log in Apple Notes ("Workout 2026") into `manual_*` tables. Called by the sync, or runnable on its own. |
 | `deploy/` | Hosting on the shopmate EC2 instance: nginx snippet, setup, systemd job, Mac push, deploy + secrets scripts. See `deploy/README.md`. |
+| `personal-mcp/` | Personal MCP server (OAuth, read-only) at https://mcp.uhl-steine-scherben.org/mcp: gives Claude web/iOS the logbook `.md` pages. Pluggable sources for more personal data later. See its `README.md`. |
 | `notes/<title>.txt` | Plain-text snapshot of each imported note (refreshed on every import). |
 | `data/fit/<activity_id>.zip` | Original activity files (FIT inside a zip), as uploaded by the watch. |
 | `.env` | `GARMIN_API_KEY=...` (secret, never print or commit it). |

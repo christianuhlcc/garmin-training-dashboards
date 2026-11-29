@@ -61,3 +61,6 @@ garmin-dashboards/DATA_GAPS.md
 *.parquet
 *.csv
 **/screenshots/
+
+# --- personal MCP server: local token store when run on the Mac
+personal-mcp/state/
