@@ -55,3 +55,26 @@ def test_garmin_per_session_combines_activities():
     assert g.loc[11, "avg_hr"] == pytest.approx((95 * 1740 + 85 * 1140) / 2880)
     assert g.loc[11, "trimp"] == 30 and g.loc[11, "n_activities"] == 2
     assert g.loc[12, "duration_s"] == 3000 and g.loc[12, "n_activities"] == 1
+
+
+@pytest.mark.parametrize("raw, canon", [("Split Squats", "Split Squat"), ("Bulgarian split squat", "Split Squat"),
+                                        ("Squat", "Back Squat"), ("Back Squat", "Back Squat")])
+def test_split_squat_is_its_own_exercise(raw, canon):
+    # single-leg rehab work must not feed the back-squat trend (2026-11-29: 2x6 kg split squats read as a squat)
+    assert notes_import.canonical_exercise(raw, None, None) == canon
+
+
+@pytest.mark.parametrize("title, kg", [("well rested, 69,9 kg", 69.9), ("tired 69,8 kg", 69.8), ("70kg", 70.0),
+                                       ("69.5 KG müde", 69.5), ("müde", None), (None, None), ("2x6kg", None),
+                                       ("20 kg", None), ("1.5 kg", None)])
+def test_body_weight_from_title(title, kg):
+    assert notes_import.body_weight(title) == kg
+
+
+def test_body_weight_stored_per_session():
+    text = "Workout 2026\n29.11 69,8 kg\nSquat 4x10 50kg\n\n27.11\nOverhead Press 4x10 32,5kg\n"
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE activities (activity_id INTEGER PRIMARY KEY, calendar_date TEXT, type_key TEXT, duration_s REAL)")
+    notes_import.store(db, "Workout 2026", notes_import.parse_note(text, 2026))
+    assert sorted(db.execute("SELECT workout_date, body_weight_kg FROM manual_workouts")) == [("2026-11-27", None), ("2026-11-29", 69.8)]
+    assert db.execute("SELECT MAX(weight_kg) FROM manual_sets").fetchone()[0] == 50.0  # training weight untouched

@@ -125,15 +125,15 @@ duration, body battery). The two are joined via `manual_workouts.garmin_activity
 
 | Table | Content |
 |---|---|
-| `manual_workouts` | One row per dated note entry. `workout_id` = `YYYYMMDD*10 + n` (stable across re-imports). `title` = text after the date (`Workout A`, `müde`, `nach Erkältung`...). `comments` = non-exercise lines (mood, cardio like `42km rad`). `date_flag` is set when a date was auto-corrected. `garmin_activity_id` + `garmin_match` (`same_day` / `+1 day` / `-1 day`) link to `activities`. `raw_block` = the original text. |
+| `manual_workouts` | One row per dated note entry. `workout_id` = `YYYYMMDD*10 + n` (stable across re-imports). `title` = text after the date (`Workout A`, `müde`, `nach Erkältung`...). `body_weight_kg` = body weight written on the date line (`21.11 well rested, 69,9 kg`); the dashboards merge it with Garmin weigh-ins (Garmin wins on the same day). `comments` = non-exercise lines (mood, cardio like `42km rad`). `date_flag` is set when a date was auto-corrected. `garmin_activity_id` + `garmin_match` (`same_day` / `+1 day` / `-1 day`) link to `activities`. `raw_block` = the original text. |
 | `manual_workout_activities` | Every Garmin activity belonging to a note session: `role='primary'` (= `garmin_activity_id`) plus `'joined'` ones. When the watch was stopped and restarted (two Garmin strength activities, one note entry that day), the leftover activities are joined to that entry instead of counting as unlogged. Only when exactly one note entry links to that day. `v_strength_sessions` and the dashboards sum duration/calories over all linked activities (`garmin_activities` = count). |
 | `manual_sets` | One row per set. `exercise` = canonical name (e.g. `Bench Press`, `Overhead Press`, `DB Row`, `Pull-up`), `exercise_raw` = as written. `reps`; `weight_kg` = weight **per implement**; `implements` = 2 for a dumbbell pair (`2x6kg`), 1 otherwise, NULL for bodyweight; `load_kg` = weight_kg × implements. `to_failure`, `superset`, `skipped` (exercise written as `-`, one row with set_no 0). `parse_flag` marks interpretations worth double-checking. `line_raw` = original line. |
 
 Notation rules in the note (as parsed): a date line `D.M` (no year, taken from the note title) starts a session,
-and the newest session is at the top. `3x12 19kg` = 3 sets × 12 reps at 19 kg; `3x12 2x6kg` = with two 6 kg dumbbells;
+and the newest session is at the top. A `<number> kg` on the date line is body weight (training weights only appear on exercise lines). `3x12 19kg` = 3 sets × 12 reps at 19 kg; `3x12 2x6kg` = with two 6 kg dumbbells;
 `10/10/8/5 32,5kg` = reps per set; `6 6 6 5` = reps per set; `4x10 20/30/30/30 kg` = weight per set;
 `2x10 1x7 32,5kg 1x8 30kg` = weights apply to the set groups before them; `(failure)` marks the last set;
-`Pullups` without weight are bodyweight. Early entries (April/May) sometimes use `5x60` = 5 reps at 60 kg
+`Pullups` without weight are bodyweight. `Split Squats` are their own exercise (`Split Squat`, single leg), not a back squat. Early entries (April/May) sometimes use `5x60` = 5 reps at 60 kg
 (`parse_flag='reps_x_kg'`) or a bare trailing weight `3x5 75` (`weight_without_unit`).
 
 Views:

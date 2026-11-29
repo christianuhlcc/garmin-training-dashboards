@@ -341,14 +341,19 @@
   {
     const W = H.weight;
     const p = D.panel(grid, { id: "weight", title: "Weight",
-      caption: W.n < 8 ? `Only ${W.n} manual entries, so the trend line and weekly rate aren't meaningful yet. All entries are shown, whatever the date range.`
-        : `Points = weigh-ins, line = exponential moving average (α = 0.1). Weekly rate: ${D.signed(W.rate_per_week, 2)} kg/week.`,
-      table: () => ({ cols: [{ key: "d", label: "Date" }, { key: "v", label: "kg", num: true }], rows: W.points.slice().reverse().map(([d, v]) => ({ d, v })) }) });
+      caption: (W.n < 8 ? `Only ${W.n} entries, so the trend line and weekly rate aren't meaningful yet. All entries are shown, whatever the date range.`
+        : `Points = weigh-ins, line = exponential moving average (α = 0.1). Weekly rate: ${D.signed(W.rate_per_week, 2)} kg/week.`) +
+        " Filled = Garmin Connect, hollow = written on the workout note's date line (\u201c21.11 69,9 kg\u201d).",
+      table: () => ({ cols: [{ key: "d", label: "Date" }, { key: "v", label: "kg", num: true }, { key: "s", label: "Source" }],
+        rows: W.points.map(([d, v]) => ({ d, v, s: "Garmin" })).concat((W.points_note || []).map(([d, v]) => ({ d, v, s: "Note" })))
+          .sort((a, b) => (a.d < b.d ? 1 : -1)) }) });
     if (!W.n) D.placeholder(p.body, "no weight entries");
     else D.chart(p.body, (ctx) => D.base(ctx, {
       _aria: "Weight entries", legend: { show: false }, xAxis: D.timeAxis(ctx, { min: W.n < 8 ? D.meta.first_day : ctx.start }),
       yAxis: D.valueAxis(ctx, "kg"),
-      series: [D.dots("Weigh-in", W.points, ctx.c.s[0], ctx, { symbolSize: 9 }), ...(W.n >= 8 ? [D.line("Trend (EMA)", W.ema, ctx.c.s[0])] : [])],
+      series: [D.dots("Garmin weigh-in", W.points, ctx.c.s[0], ctx, { symbolSize: 9 }),
+        D.dots("Note", W.points_note || [], ctx.c.s[0], ctx, { symbolSize: 9, itemStyle: { color: ctx.c.surface, borderColor: ctx.c.s[0], borderWidth: 2 } }),
+        ...(W.n >= 8 ? [D.line("Trend (EMA)", W.ema, ctx.c.s[0])] : [])],
     }), "short");
   }
 

@@ -35,7 +35,7 @@ DAILY_COLS = ["date", "resting_hr", "steps", "intensity_min_moderate", "intensit
 SLEEP_COLS = ["date", "bed_ts", "wake_ts", "total_s", "deep_s", "light_s", "rem_s", "awake_s", "sleep_score",
               "need_min", "need_baseline_min", "need_hrv_adj", "need_training_adj", "need_history_adj", "need_nap_adj", "nap_s"]
 HRV_COLS = ["date", "hrv_overnight_avg_ms", "hrv_status", "garmin_baseline_low", "garmin_baseline_high"]
-WEIGHT_COLS = ["date", "weight_kg", "body_fat_pct"]
+WEIGHT_COLS = ["date", "weight_kg", "body_fat_pct", "source"]
 STRENGTH_COLS = ["activity_id", "date", "set_index", "exercise_raw", "exercise", "reps", "weight_kg",
                  "duration_s", "set_type", "source",
                  # extras: implements = 2 for a dumbbell pair (weight_kg is per implement), session id
@@ -260,8 +260,18 @@ def load_hrv() -> pd.DataFrame:
 
 
 def load_weight() -> pd.DataFrame:
-    df = _query("SELECT calendar_date AS date, weight_kg, body_fat_pct FROM weight WHERE weight_kg IS NOT NULL "
-                "ORDER BY ts_gmt")
+    """Garmin weigh-ins plus body weights written on the strength note's date lines (source 'note'),
+    the latter only on days without a Garmin weigh-in."""
+    df = _query("SELECT calendar_date AS date, weight_kg, body_fat_pct, 'garmin' AS source FROM weight "
+                "WHERE weight_kg IS NOT NULL ORDER BY ts_gmt")
+    try:
+        note = _query("SELECT workout_date AS date, MAX(body_weight_kg) AS weight_kg, NULL AS body_fat_pct, 'note' AS source "
+                      "FROM manual_workouts WHERE body_weight_kg IS NOT NULL GROUP BY workout_date")
+    except Exception:  # database from before the column existed
+        note = pd.DataFrame(columns=WEIGHT_COLS)
+    note = note[~note["date"].isin(set(df["date"]))]
+    df = pd.concat([d for d in (df, note) if len(d)], ignore_index=True) if len(note) else df
+    df = df.sort_values("date", kind="stable")
     df["date"] = pd.to_datetime(df["date"]).dt.date
     return df[WEIGHT_COLS]
 

@@ -855,7 +855,8 @@ def build_health(cfg: dict, daily: pd.DataFrame, sleep: pd.DataFrame, hrv: pd.Da
                for k in ("generic", "cycling")}
     wser = pd.Series(weight["weight_kg"].values, index=pd.to_datetime(weight["date"])) if len(weight) else pd.Series(dtype=float)
     ema = hl.weight_ema(wser)
-    weight_panel = {"points": pts(wser, 1), "ema": pts(ema, 2), "n": int(len(wser)),
+    nser = wser[(weight["source"] == "note").values] if len(weight) else wser
+    weight_panel = {"points": pts(wser.drop(nser.index), 1), "points_note": pts(nser, 1), "ema": pts(ema, 2), "n": int(len(wser)),
                     "rate_per_week": None if len(wser) < 8 else num((ema.iloc[-1] - ema.iloc[-29]) / 4, 2)}
 
     # 10 load vs recovery: yesterday's total load vs last night's HRV deviation and sleep score

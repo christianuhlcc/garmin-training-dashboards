@@ -31,7 +31,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS manual_workouts (
     workout_id INTEGER PRIMARY KEY, source TEXT, workout_date TEXT, date_raw TEXT, date_flag TEXT,
     title TEXT, comments TEXT, garmin_activity_id INTEGER, garmin_match TEXT,
-    n_exercises INTEGER, n_sets INTEGER, raw_block TEXT, imported_at TEXT);
+    n_exercises INTEGER, n_sets INTEGER, raw_block TEXT, imported_at TEXT, body_weight_kg REAL);
 CREATE INDEX IF NOT EXISTS idx_manual_workouts_date ON manual_workouts (workout_date);
 CREATE TABLE IF NOT EXISTS manual_sets (
     workout_id INTEGER, workout_date TEXT, exercise_no INTEGER, set_no INTEGER,
@@ -109,6 +109,17 @@ def clean_text(text: str) -> str:
 
 # --------------------------------------------------------------------------- parsing
 
+# Body weight on the date line ("21.11 well rested, 69,9 kg"). Training weights never appear there.
+BODY_WEIGHT_RE = re.compile(r"(?<![\d.,])(\d{2,3}(?:[.,]\d{1,2})?)\s*kg\b", re.I)
+
+
+def body_weight(title: str | None) -> float | None:
+    """Body weight in kg from a session title, or None (plausible range 35-200 kg only)."""
+    m = BODY_WEIGHT_RE.search(title or "")
+    v = float(m.group(1).replace(",", ".")) if m else None
+    return v if v is not None and 35 <= v <= 200 else None
+
+
 DATE_RE = re.compile(r"^(\d{1,2})\s*\.+\s*(\d{1,2})\.?(?=\s|$|[^\d.])\s*(.*)$")
 NUM = r"\d+(?:\.\d+)?"
 TOKEN_RE = re.compile(rf"""
@@ -133,6 +144,8 @@ def canonical_exercise(name: str, implements: int | None, weight: float | None) 
         return "Romanian Deadlift"
     if has("deadlift"):
         return "Deadlift"
+    if has("split", "squat") or has("bulgar"):
+        return "Split Squat"  # single-leg (left/right balance after injury), not comparable with the back squat
     if has("squat"):
         return "Back Squat"
     if has("close") and ("grip" in n):
@@ -338,6 +351,8 @@ def _safe_date(y, m, d):
 
 def store(db: sqlite3.Connection, source: str, sessions: list[dict]) -> tuple[int, int]:
     db.executescript(SCHEMA)
+    if "body_weight_kg" not in {r[1] for r in db.execute("PRAGMA table_info(manual_workouts)")}:
+        db.execute("ALTER TABLE manual_workouts ADD COLUMN body_weight_kg REAL")  # added 2026-11-29
     db.executescript(VIEWS)
     old = [r[0] for r in db.execute("SELECT workout_id FROM manual_workouts WHERE source = ?", (source,))]
     db.executemany("DELETE FROM manual_sets WHERE workout_id = ?", [(i,) for i in old])
@@ -371,9 +386,9 @@ def store(db: sqlite3.Connection, source: str, sessions: list[dict]) -> tuple[in
         n_sets_total += n_sets
         db.execute(
             "INSERT INTO manual_workouts (workout_id, source, workout_date, date_raw, date_flag, title, comments, "
-            "n_exercises, n_sets, raw_block, imported_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "n_exercises, n_sets, raw_block, imported_at, body_weight_kg) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (wid, source, ds, s["date_raw"], s["date_flag"], s["title"], "\n".join(s["comments"]) or None,
-             len(s["exercises"]), n_sets, "\n".join(s["raw"]).strip(), now))
+             len(s["exercises"]), n_sets, "\n".join(s["raw"]).strip(), now, body_weight(s["title"])))
     link_garmin(db)
     db.commit()
     return len([s for s in sessions if s["date"]]), n_sets_total
