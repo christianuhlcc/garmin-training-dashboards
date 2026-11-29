@@ -31,8 +31,10 @@ RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 RestrictNamespaces=yes
 LockPersonality=yes
 CapabilityBoundingSet=
-# Nothing of the logbook's data or secrets except the published .md pages.
-InaccessiblePaths=-/opt/garmin/.env -/opt/garmin/.garmin_token -/opt/garmin/state -/opt/garmin/data -/opt/garmin/garmin.db -/opt/garmin/notes -/srv/garmin/nginx -/srv/garmin/upload
+# Allowlist: of the logbook's files only this code and the published .md pages are visible (no database,
+# metrics, secrets, logs or uploads). Group garmin is needed to read the code (0750).
+TemporaryFileSystem=/opt/garmin:ro /srv/garmin:ro
+BindReadOnlyPaths=/opt/garmin/personal-mcp /srv/garmin/site
 # Only shopmate's nginx (docker networks) and local checks may connect.
 IPAddressDeny=any
 IPAddressAllow=localhost 172.16.0.0/12 192.168.0.0/16

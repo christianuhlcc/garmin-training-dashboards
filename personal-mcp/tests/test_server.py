@@ -51,12 +51,12 @@ def _pkce():
     return verifier, challenge
 
 
-def _login(issuer, client_id, redirect, password=PASSWORD):
+def _login(issuer, client_id, redirect, password=PASSWORD, scope="logbook:read"):
     verifier, challenge = _pkce()
     with httpx.Client(base_url=issuer, follow_redirects=False) as c:
         r = c.get("/authorize", params={"response_type": "code", "client_id": client_id, "redirect_uri": redirect,
                                         "code_challenge": challenge, "code_challenge_method": "S256", "state": "xyz",
-                                        "scope": "logbook:read", "resource": f"{issuer}/mcp"})
+                                        "scope": scope, "resource": f"{issuer}/mcp"})
         assert r.status_code == 302, r.text
         login = urlparse(r.headers["location"])
         assert login.path == "/login"
@@ -67,10 +67,21 @@ def _login(issuer, client_id, redirect, password=PASSWORD):
         return r, verifier
 
 
-def _register(issuer, redirect=CLAUDE_CALLBACK):
-    return httpx.post(f"{issuer}/register", json={"redirect_uris": [redirect], "token_endpoint_auth_method": "none",
-                                                  "grant_types": ["authorization_code", "refresh_token"],
-                                                  "response_types": ["code"], "client_name": "Claude"})
+def _register(issuer, redirect=CLAUDE_CALLBACK, scope=None):
+    body = {"redirect_uris": [redirect], "token_endpoint_auth_method": "none",
+            "grant_types": ["authorization_code", "refresh_token"], "response_types": ["code"], "client_name": "Claude"}
+    if scope is not None:
+        body["scope"] = scope
+    return httpx.post(f"{issuer}/register", json=body)
+
+
+@pytest.mark.parametrize("registered", [None, "logbook:read", "logbook:read offline_access"])
+def test_claude_scope_request_is_accepted(server, registered):
+    # Claude asks for every scope in the metadata, incl. offline_access, whatever it registered with.
+    issuer, _ = server
+    cid = _register(issuer, scope=registered).json()["client_id"]
+    r, _ = _login(issuer, cid, CLAUDE_CALLBACK, scope="logbook:read offline_access")
+    assert r.status_code == 302 and r.headers["location"].startswith(CLAUDE_CALLBACK + "?code=")
 
 
 def test_redirect_allowlist():
@@ -86,10 +97,12 @@ def test_discovery(server):
     assert r.status_code == 401
     assert f'resource_metadata="{issuer}/.well-known/oauth-protected-resource/mcp"' in r.headers["www-authenticate"]
     prm = httpx.get(f"{issuer}/.well-known/oauth-protected-resource/mcp").json()
-    assert prm["resource"] == f"{issuer}/mcp" and prm["authorization_servers"][0].rstrip("/") == issuer
+    assert prm["resource"] == f"{issuer}/mcp" and prm["authorization_servers"][0] == issuer
     assert "logbook:read" in prm["scopes_supported"]
-    assert httpx.get(f"{issuer}/.well-known/oauth-protected-resource").json()["resource"] == f"{issuer}/mcp"
+    fallback = httpx.get(f"{issuer}/.well-known/oauth-protected-resource").json()
+    assert fallback["resource"] == f"{issuer}/mcp" and fallback["authorization_servers"][0] == issuer
     md = httpx.get(f"{issuer}/.well-known/oauth-authorization-server").json()
+    assert md["issuer"] == issuer and "offline_access" in md["scopes_supported"]
     assert md["code_challenge_methods_supported"] == ["S256"] and md["registration_endpoint"] == f"{issuer}/register"
 
 

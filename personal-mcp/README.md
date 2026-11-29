@@ -25,8 +25,10 @@ until they expire. To revoke every token: stop the service, delete that file, st
 
 ## Hosting
 
-- `deploy/personal-mcp.service`: throwaway system user (DynamicUser), read-only filesystem, no access to the logbook's
-  database, secrets or uploads, only the published `.md` pages; accepts connections from the docker networks only.
+- `deploy/personal-mcp.service`: throwaway system user (DynamicUser), read-only filesystem. Of `/opt/garmin` and
+  `/srv/garmin` it sees only its own code and the published site (allowlist), so no database, metrics, secrets, logs or
+  uploads. Listens on the docker gateway, accepts connections from the docker networks only. If shopmate's compose
+  network is recreated and its gateway changes (502 on the MCP URL), rerun `deploy/deploy.sh`.
 - `deploy/mcp.nginx.conf`: rendered to `/srv/garmin/nginx/mcp.conf` (shopmate's nginx), TLS, 20 req/s, `/login` 10/min.
 - DNS + `/garmin/prod/MCP_DOMAIN`: shopmate repo `deploy/terraform/logbook.tf`.
 - Logs: `journalctl -u personal-mcp`.

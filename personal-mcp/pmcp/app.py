@@ -58,7 +58,7 @@ def build(config: dict):
             issuer_url=issuer, resource_server_url=resource, validate_token_resource=False,
             required_scopes=scopes,
             client_registration_options=ClientRegistrationOptions(enabled=True, valid_scopes=scopes + ["offline_access"],
-                                                                  default_scopes=scopes),
+                                                                  default_scopes=scopes + ["offline_access"]),
             revocation_options=RevocationOptions(enabled=True),
         ),
     )

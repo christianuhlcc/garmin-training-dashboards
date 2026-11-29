@@ -106,6 +106,9 @@ class OwnerAuthProvider:
         if not uris or not all(allowed_redirect(u) for u in uris):
             raise RegistrationError(error="invalid_redirect_uri",
                                     error_description="only Claude's callback and loopback /callback are allowed")
+        # One owner, one level of access: every client may ask for every scope (Claude adds offline_access when the
+        # metadata lists it, and the SDK checks /authorize scopes against the registered ones).
+        client_info.scope = " ".join([*self.scopes, "offline_access"])
         with self._db() as db:
             if db.execute("SELECT COUNT(*) FROM clients").fetchone()[0] >= MAX_CLIENTS:
                 db.execute("DELETE FROM clients WHERE client_id IN (SELECT client_id FROM clients c WHERE NOT EXISTS "
