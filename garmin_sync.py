@@ -868,20 +868,26 @@ PER_DAY = {
 }
 
 
-def sync_per_day(api: Api, db, start: date, end: date, errors: list):
+# Endpoints whose failures are only warnings: they neither fail the run nor hold back last_window_end.
+# food_logs: the nutrition service has returned HTTP 500 for every day since 2026-11-25 (no food is logged anyway).
+OPTIONAL_PER_DAY = {"food_logs"}
+
+
+def sync_per_day(api: Api, db, start: date, end: date, errors: list, warnings: list | None = None):
     tasks = [(kind, d.isoformat()) for d in days_between(start, end) for kind in PER_DAY]
 
     def run(kind, day):
         return kind, day, PER_DAY[kind][0](api, day)
     with ThreadPoolExecutor(WORKERS) as pool:
-        futures = [pool.submit(run, k, d) for k, d in tasks]
+        futures = {pool.submit(run, k, d): k for k, d in tasks}
         for i, fut in enumerate(as_completed(futures), 1):
+            kind = futures[fut]
             try:
-                kind, day, payload = fut.result()
+                _, day, payload = fut.result()
                 PER_DAY[kind][1](db, day, payload)
             except ApiError as e:
                 if e.status != 404:  # days without data
-                    errors.append(str(e))
+                    (warnings if kind in OPTIONAL_PER_DAY and warnings is not None else errors).append(str(e))
             if i % 200 == 0:
                 db.commit()
                 log(f"per-day endpoints {i}/{len(tasks)}")
@@ -924,6 +930,7 @@ def main():
     api = Api(load_api_key())
     db = open_db()
     errors: list[str] = []
+    warnings: list[str] = []  # optional endpoints (OPTIONAL_PER_DAY): logged, but the run still counts as clean
     started = now_iso()
     end = args.end or date.today()
     last_end = get_state(db, "last_window_end")
@@ -948,7 +955,7 @@ def main():
     log(f"window: {start} .. {end}")
 
     sync_ranges(api, db, start, end, errors)
-    sync_per_day(api, db, start, end, errors)
+    sync_per_day(api, db, start, end, errors, warnings)
 
     if not args.skip_details:
         ids = [r[0] for r in db.execute(
@@ -974,14 +981,17 @@ def main():
     db.execute("INSERT INTO sync_runs (started_at, finished_at, mode, window_start, window_end, api_calls, errors, "
                "error_sample) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                (started, now_iso(), mode, start.isoformat(), end.isoformat(), api.calls, len(errors),
-                "\n".join(errors[:20]) or None))
+                "\n".join(errors[:20] + [f"warning: {w}" for w in warnings[:5]]) or None))
     db.commit()
     db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     db.close()
 
-    log(f"done: {api.calls} API calls ({api.throttled} throttled retries), {len(touched)} activities in list window, {len(errors)} errors")
+    log(f"done: {api.calls} API calls ({api.throttled} throttled retries), {len(touched)} activities in list window, {len(errors)} errors"
+        + (f", {len(warnings)} warnings (optional endpoints)" if warnings else ""))
     for e in errors[:20]:
         print("  !", e)
+    for w in warnings[:5]:
+        print("  warning:", w)
     return 1 if errors else 0
 
 
