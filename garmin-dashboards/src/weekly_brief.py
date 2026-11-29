@@ -182,7 +182,7 @@ def build_brief(monday: date) -> dict:
     strength = {
         "sessions": sessions, "logged_sessions": len(sessions), "prev_week_logged_sessions": int(len(prev_sessions)),
         "unlogged_garmin_sessions": [{"date": x.date.date().isoformat(), "minutes": r(x.duration_s / 60, 0)} for x in unlogged.itertuples()],
-        "full_rounds_completed": rounds, "split": split, "target": "1 round = 3 sessions; a good week = 2 rounds",
+        "full_rounds_completed": rounds, "split": split, "target": f"1 round = {len(split)} sessions ({' -> '.join(split)}); a good week = {cfg['strength'].get('rounds_per_week', 1)} round(s)",
         "sets_per_muscle": {labels[m]: r(musc.get(m, 0.0), 1) for m in labels},
         "weekly_sets_band": cfg["strength"]["weekly_sets_band"],
         "tonnage_kg": r(sets[(sets["date"] >= m0) & (sets["date"] <= s0) & sets["working"]]["set_load"].sum(), 0),

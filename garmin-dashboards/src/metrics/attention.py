@@ -175,8 +175,8 @@ def area_lines(health: dict, cycling: dict, strength: dict, items: list[dict], h
         {"area": "strength", "title": "Strength", "href": "strength.html",
          "status": "note" if flagged("strength") else "in_range",
          "line": what("strength", "Split and lifts on track"),
-         "facts": f"{strength.get('sessions_week', 0)} of {2 * len(split)} sessions this week"
-                  + (f" ({' + '.join(split)}, twice)" if split else "") + f" · {strength.get('hard_sets7', 0)} hard sets in 7 days"},
+         "facts": f"{strength.get('sessions_week', 0)} of {strength.get('target_sessions', len(split))} sessions this week"
+                  + (f" ({' + '.join(split)})" if split else "") + f" · {strength.get('hard_sets7', 0)} hard sets in 7 days"},
         {"area": "cycling", "title": "Cycling", "href": "cycling.html",
          "status": "note" if flagged("cycling") else "in_range",
          "line": what("cycling", "Riding volume and long rides on rhythm"),

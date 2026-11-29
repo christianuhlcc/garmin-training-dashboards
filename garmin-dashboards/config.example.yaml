@@ -56,8 +56,8 @@ cycling:
     z2_upper_bpm: null                  # null -> fallback 0.88 * hr_max
 
 strength:
-  split: ["push", "pull", "shoulders"]  # one round = 3 sessions; good weeks = 2 rounds
-  legs_planned: true                    # squat re-entry later; dashboard picks it up automatically
+  split: ["push", "pull", "shoulders", "legs"]  # rotation order; one round = one session of each
+  rounds_per_week: 1                    # weekly target = rounds_per_week x len(split) sessions
   goal: "aesthetics first, health second"
   weekly_sets_band: [10, 20]            # reference band per muscle group
   recency_half_life_days: 3

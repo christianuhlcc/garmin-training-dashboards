@@ -646,6 +646,7 @@ def build_strength(cfg: dict, enriched: pd.DataFrame, sets: pd.DataFrame, weight
     sess_this_week = sessions[sessions["week"] == this_week]
     logged = sessions[sessions["logged"]]
     split = scfg["split"]
+    target_sessions = scfg.get("rounds_per_week", 1) * len(split)
     streak = 0
     wk_cursor = this_week
     types_by_week = logged.groupby("week")["type"].apply(set)
@@ -665,7 +666,7 @@ def build_strength(cfg: dict, enriched: pd.DataFrame, sets: pd.DataFrame, weight
     last_sess = sessions["date"].max()
     sets_daily = w.groupby("date").size().astype(float)
     kpis = [
-        tile("Sessions this week", len(sess_this_week), f"/ {2 * len(split)}", None,
+        tile("Sessions this week", len(sess_this_week), f"/ {target_sessions}", None,
              f"{len(split)} = one round · {' + '.join(split)}" + (f" · {streak} week{'s' if streak != 1 else ''} in a row with a full round" if streak else ""),
              weekly_spark(sessions.groupby("date").size().astype(float)), "up", 0),
         tile("Hard sets, last 7 days", hard7, "", hard7 - hard7p, "vs previous 7 days", weekly_spark(sets_daily), "up", 0),
@@ -685,7 +686,7 @@ def build_strength(cfg: dict, enriched: pd.DataFrame, sets: pd.DataFrame, weight
     last_by_type = {t: (logged[logged["type"] == t]["date"].max().date() if (logged["type"] == t).any() else None)
                     for t in split}
     summary = {"sessions_week": int(len(sess_this_week)), "hard_sets7": hard7, "streak": streak,
-               "rounds_week": rounds_week, "split": split, "last_by_type": last_by_type,
+               "rounds_week": rounds_week, "split": split, "target_sessions": target_sessions, "last_by_type": last_by_type,
                "flat_lifts": [r["exercise"] for r in prog if r["status"] == "flat"],
                "regressing_lifts": [r["exercise"] for r in prog if r["status"] == "regressing"],
                "next_session": st.next_session(split, logged[["date", "type"]], mr, emap, prog, today)}

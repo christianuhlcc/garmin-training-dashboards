@@ -39,7 +39,7 @@ already computed. Your job is judgement, not arithmetic.
   out of energy) are the athlete's own words: weigh them.
 - `strength.sets_per_muscle` vs `weekly_sets_band` (10-20 hard sets/week per muscle; secondary movers count 0.5).
   Upper-body muscles below 10 for a week is fine if the round was incomplete; chronically low is a concern.
-- `strength.full_rounds_completed` against the target of 2.
+- `strength.full_rounds_completed` against the target in `strength.target`.
 - `data_caveats`: always respect them. Never present a lower-bound eFTP as FTP, and never judge intensity from wrist HR.
 
 ## Evaluation rubric (in this order)

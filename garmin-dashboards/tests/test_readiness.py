@@ -127,6 +127,19 @@ def test_next_session_follows_split_and_ignores_legs():
     assert n["hints"] == [{"exercise": "Bench Press", "status": "flat"}]  # Pull-up belongs to pull, not push
 
 
+def test_next_session_rotates_through_legs():
+    split4 = SPLIT + ["legs"]
+    logged = _logged([("2026-11-21", "legs"), ("2026-11-23", "push"), ("2026-11-26", "pull"), ("2026-11-27", "shoulders")])
+    mr = _mr([("2026-11-21", "Back Squat"), ("2026-11-23", "Bench Press"), ("2026-11-26", "Pull-up"), ("2026-11-27", "Overhead Press")])
+    prog = [{"exercise": "Back Squat", "status": "regressing"}, {"exercise": "Bench Press", "status": "flat"}]
+    n = st.next_session(split4, logged, mr, EMAP, prog, "2026-11-28")
+    assert n["type"] == "legs" and n["days_since_type"] == 7
+    assert [m["key"] for m in n["muscles"]] == ["quads"] and n["muscles"][0]["status"] == "recovered"
+    assert n["hints"] == [{"exercise": "Back Squat", "status": "regressing"}]
+    after_legs = pd.concat([logged, _logged([("2026-11-29", "legs")])], ignore_index=True)
+    assert st.next_session(split4, after_legs, mr, EMAP, prog, "2026-11-30")["type"] == "push"
+
+
 def test_plan_actions():
     base = {"type": "push", "last_of_type": None, "days_since_type": 5, "today_types": [], "hints": [{"exercise": "Bench Press", "status": "flat"}],
             "muscles": [{"key": "chest", "label": "Chest", "last": None, "days": 5, "status": "recovered"}]}
