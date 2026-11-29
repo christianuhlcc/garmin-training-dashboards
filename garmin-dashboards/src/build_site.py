@@ -10,6 +10,7 @@ import sys
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from src import render_md
 from src.adapters.source import PROJECT
 
 SITE = PROJECT / "site"
@@ -41,6 +42,7 @@ def main():
         inline_svg = (SITE / "static" / "body.svg").read_text() if page == "strength" else None
         (OUT / f"{page}.html").write_text(tpl.render(page=page, title=title, question=question, inline_svg=inline_svg))
         print(f"[site] {page}.html", file=sys.stderr)
+    render_md.write_all(PAGES)  # text twin of each page for LLMs (build/site/<page>.md)
 
 
 if __name__ == "__main__":
