@@ -134,7 +134,7 @@
     const p = D.panel(hero, { id: "progression", title: "Progression",
       caption: "Your recent top sets per lift and whether they are still moving up. Stalled lifts first.",
       method: "Top set = heaviest, then most reps, of each of the last 4 sessions. e1RM = estimated one-rep max (Epley; dumbbells per hand, pull-ups include bodyweight), Δ = change vs 4 weeks ago. " +
-        "Flat = no e1RM gain across the last 3 sessions; restart = first session after 6+ weeks off." });
+        "Flat = no e1RM gain across the last 3 sessions; restart = first session after 6+ weeks off; rebuilding = still below the earlier best, but each of the last 3 sessions beat the one before." });
     const tbl = D.el("div", { class: "table-wrap", style: "max-height:560px" });
     p.body.appendChild(tbl);
     const draw = () => {
@@ -148,7 +148,8 @@
           { key: "delta_4w", label: "Δ 4 wk", num: true, html: true, fmt: (v, r) => {
             // a restart or a new lift has no meaningful 4-week change: a red −48.7 would punish a planned re-entry
             if (v === null || r.status === "restart" || r.status === "new") return '<span class="small" title="no comparable session 4 weeks ago">–</span>';
-            const big = Math.abs(v) >= 0.05 * Math.max(r.e1rm || 0, 1);  // colour only changes of 5 % or more
+            // colour only changes of 5 % or more; while rebuilding, a drop vs 4 weeks ago is expected, so keep it grey
+            const big = r.status !== "rebuilding" && Math.abs(v) >= 0.05 * Math.max(r.e1rm || 0, 1);
             return `<span style="color:var(${!big ? "--ink-2" : v > 0 ? "--good-text" : "--bad-text"})">${D.signed(v, 1)}</span>`; } },
         ],
         rows: rows.map((r) => Object.assign({ _dim: (new Date(D.meta.today) - new Date(r.last_date)) / 864e5 > 42 }, r)),

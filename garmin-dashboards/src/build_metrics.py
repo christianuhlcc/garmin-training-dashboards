@@ -577,7 +577,7 @@ def build_strength(cfg: dict, enriched: pd.DataFrame, sets: pd.DataFrame, weight
             "e1rm": num(cur, 1), "delta_4w": num(cur - ref, 1) if not pd.isna(ref) and not pd.isna(cur) else None,
             "muscles": list((emap["exercises"].get(ex) or {}).get("muscles", {}).keys()),
         })
-    order = {"regressing": 0, "flat": 1, "restart": 2, "progressing": 3, "new": 4, "no e1RM": 5}
+    order = {"regressing": 0, "flat": 1, "restart": 2, "rebuilding": 3, "progressing": 4, "new": 5, "no e1RM": 6}
     prog = sorted(prog, key=lambda r: (order.get(r["status"], 9), -pd.Timestamp(r["last_date"]).value))
 
     # -- 6 PR board

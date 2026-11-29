@@ -147,8 +147,10 @@ def session_best(s: pd.DataFrame) -> pd.DataFrame:
 
 
 def progression_status(e1rms: list[float], tol: float = 0.01) -> str:
-    """progressing / flat / regressing from the last sessions' trend e1RM (oldest first, see trend_e1rm).
-    Compares the best of the last 3 sessions with the best of the 3 before them; flat = no gain across 3 sessions."""
+    """progressing / flat / regressing / rebuilding from the last sessions' trend e1RM (oldest first, see trend_e1rm).
+    Compares the best of the last 3 sessions with the best of the 3 before them; flat = no gain across 3 sessions.
+    rebuilding = still below the earlier best (would be regressing), but each of the last 3 sessions beat the one
+    before it: working back up after a drop (e.g. a break or a switch to dumbbells) is not a regression."""
     vals = [v for v in e1rms if v is not None and not (isinstance(v, float) and math.isnan(v))]
     if len(vals) < 4:
         return "new"
@@ -157,6 +159,9 @@ def progression_status(e1rms: list[float], tol: float = 0.01) -> str:
         return "progressing"
     if recent >= before * (1 - 0.03):
         return "flat"
+    a, b, c = vals[-3:]
+    if b > a * (1 + tol) and c > b * (1 + tol):
+        return "rebuilding"
     return "regressing"
 
 

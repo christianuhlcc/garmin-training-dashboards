@@ -34,7 +34,8 @@ already computed. Your job is judgement, not arithmetic.
 - `cycling.totals_excl_ebike` vs `prev_week_totals` vs `avg_per_week_prev_4w`: the trend matters more than the week.
 - `strength.sessions[].exercises[]`: sets as logged ("2x9kg x 12" = pair of 9 kg dumbbells, 12 reps; "BW" = bodyweight).
   `best_e1rm_kg` vs `previous_session_e1rm_kg` shows session-to-session movement; `status_overall` is the multi-week
-  trend (progressing / flat / regressing / restart / new). Note titles and comments ("müde" = tired, "keine Energie mehr" =
+  trend (progressing / flat / regressing / rebuilding / restart / new; rebuilding = below an earlier best but
+  rising for 3 sessions in a row, i.e. working back up, not a regression). Note titles and comments ("müde" = tired, "keine Energie mehr" =
   out of energy) are the athlete's own words: weigh them.
 - `strength.sets_per_muscle` vs `weekly_sets_band` (10-20 hard sets/week per muscle; secondary movers count 0.5).
   Upper-body muscles below 10 for a week is fine if the round was incomplete; chronically low is a concern.

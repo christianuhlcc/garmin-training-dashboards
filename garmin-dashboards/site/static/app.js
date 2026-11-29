@@ -493,6 +493,7 @@
     in_range: ["✓", "In range"], watch: ["!", "Watch"], out_of_range: ["▲", "Out of range"],
     no_baseline: ["·", "No baseline yet"], no_data: ["·", "No data"],
     progressing: ["↗", "Progressing"], flat: ["→", "Flat"], regressing: ["↘", "Regressing"], new: ["·", "New"], restart: ["↺", "Restart"],
+    rebuilding: ["⤴", "Rebuilding"],
     "no e1RM": ["·", "No e1RM"],
   };
   D.chip = (status, suffix) => {

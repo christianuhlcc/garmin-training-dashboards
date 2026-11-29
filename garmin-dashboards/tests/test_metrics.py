@@ -133,9 +133,23 @@ def test_high_rep_sessions_count_for_the_trend():
     log = [(7, 10), (7, 16), (7, 12), (9, 15), (5, 15), (6, 15), (5, 12), (5, 12), (6, 12), (6, 12), (7, 15), (7, 15)]
     assert strength.progression_status([strength.e1rm(w, r) for w, r in log]) == "regressing"
     assert strength.progression_status([strength.trend_e1rm(w, r) for w, r in log]) == "progressing"
-    # A real drop at normal reps still regresses (Back Squat after the break: 70x8 -> 30-40x10).
+    # Back Squat after the break: 70x8 -> 30-40x10 is below the old best but rising every session -> rebuilding.
     squat = [(70, 8), (70, 8), (70, 8), (30, 10), (35, 10), (40, 10)]
-    assert strength.progression_status([strength.trend_e1rm(w, r) for w, r in squat]) == "regressing"
+    assert strength.progression_status([strength.trend_e1rm(w, r) for w, r in squat]) == "rebuilding"
+    # The same drop without a steady climb stays a regression.
+    squat_dip = [(70, 8), (70, 8), (70, 8), (30, 10), (40, 10), (35, 10)]
+    assert strength.progression_status([strength.trend_e1rm(w, r) for w, r in squat_dip]) == "regressing"
+
+
+def test_rebuilding_after_a_drop():
+    # RDL as logged: barbell 4x12 @ 35 kg, 4x5 @ 45 kg (2025), then DB 3x10 @ 2x12, 3x10 @ 2x14, 3x12 @ 2x16 (per hand).
+    rdl = [(35, 12), (45, 5), (12, 10), (14, 10), (16, 12)]
+    assert strength.progression_status([strength.trend_e1rm(w, r) for w, r in rdl]) == "rebuilding"
+    # A drop with only 2 rising sessions, or rising by less than the 1 % tolerance, is still regressing.
+    assert strength.progression_status([100, 100, 100, 60, 60, 65]) == "regressing"
+    assert strength.progression_status([100, 100, 100, 60, 60.3, 60.6]) == "regressing"
+    # A new drop after rebuilding is flagged again.
+    assert strength.progression_status([100, 60, 65, 70, 60]) == "regressing"
 
 
 # ---------------------------------------------------------------- 7.7 baselines and flags

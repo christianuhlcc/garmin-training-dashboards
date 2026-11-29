@@ -237,7 +237,7 @@ Soft and friendly, but quiet: generous rounding and pill shapes, gentle raised-s
 
 ### Chips
 - **Style:** a soft pill (999px radius) tinted by its status: background is the status hue mixed 14% into Sheet (17% in dark mode), border 32%, then an 8px dot in the full status hue and 12px label text that stays ink. The weekly review chips also carry an icon character (✓ · ! ▲).
-- **State:** the dot colour carries the status (in range or progressing = good, watch or flat = warning, restart = blue, ok = margin-note grey, out of range or regressing = critical). The word is always present. In forced-colours mode the dot keeps its colour.
+- **State:** the dot colour carries the status (in range or progressing = good, watch or flat = warning, restart or rebuilding = blue, ok = margin-note grey, out of range or regressing = critical). The word is always present. In forced-colours mode the dot keeps its colour.
 
 ### Cards / Containers
 - **Corner Style:** softly rounded (12px).
