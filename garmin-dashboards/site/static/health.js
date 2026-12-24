@@ -343,17 +343,19 @@
     const p = D.panel(grid, { id: "weight", title: "Weight",
       caption: (W.n < 8 ? `Only ${W.n} entries, so the trend line and weekly rate aren't meaningful yet. All entries are shown, whatever the date range.`
         : `Points = weigh-ins, line = exponential moving average (α = 0.1). Weekly rate: ${D.signed(W.rate_per_week, 2)} kg/week.`) +
-        " Filled = Garmin Connect, hollow = written on the workout note's date line (\u201c21.11 69,9 kg\u201d).",
+        " Filled = Garmin Connect, hollow = from the workout log (the note's date line, or the app used until 2024).",
       table: () => ({ cols: [{ key: "d", label: "Date" }, { key: "v", label: "kg", num: true }, { key: "s", label: "Source" }],
         rows: W.points.map(([d, v]) => ({ d, v, s: "Garmin" })).concat((W.points_note || []).map(([d, v]) => ({ d, v, s: "Note" })))
           .sort((a, b) => (a.d < b.d ? 1 : -1)) }) });
     if (!W.n) D.placeholder(p.body, "no weight entries");
-    else D.chart(p.body, (ctx) => D.base(ctx, {
+    // only the values in range: older ones would stretch the y-axis although they are out of view
+    const inView = (pts) => (W.n < 8 ? pts : (pts || []).filter((x) => D.inRange(x[0])));
+    if (W.n) D.chart(p.body, (ctx) => D.base(ctx, {
       _aria: "Weight entries", legend: { show: false }, xAxis: D.timeAxis(ctx, { min: W.n < 8 ? D.meta.first_day : ctx.start }),
       yAxis: D.valueAxis(ctx, "kg"),
-      series: [D.dots("Garmin weigh-in", W.points, ctx.c.s[0], ctx, { symbolSize: 9 }),
-        D.dots("Note", W.points_note || [], ctx.c.s[0], ctx, { symbolSize: 9, itemStyle: { color: ctx.c.surface, borderColor: ctx.c.s[0], borderWidth: 2 } }),
-        ...(W.n >= 8 ? [D.line("Trend (EMA)", W.ema, ctx.c.s[0])] : [])],
+      series: [D.dots("Garmin weigh-in", inView(W.points), ctx.c.s[0], ctx, { symbolSize: 9 }),
+        D.dots("Workout log", inView(W.points_note || []), ctx.c.s[0], ctx, { symbolSize: 9, itemStyle: { color: ctx.c.surface, borderColor: ctx.c.s[0], borderWidth: 2 } }),
+        ...(W.n >= 8 ? [D.line("Trend (EMA)", inView(W.ema), ctx.c.s[0])] : [])],
     }), "short");
   }
 

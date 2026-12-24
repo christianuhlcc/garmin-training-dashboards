@@ -517,10 +517,10 @@ def build_strength(cfg: dict, enriched: pd.DataFrame, sets: pd.DataFrame, weight
     e1rm_series = {}
     for ex in sorted(sb["exercise"].unique()):
         g = sb[sb["exercise"] == ex].sort_values("date")
-        roll = g["e1rm"].rolling(3, min_periods=1).max()
+        best3 = st.rolling_best(g["date"], g["e1rm"])
         e1rm_series[ex] = {"points": [[r.date.date(), num(r.e1rm, 1), num(r.top_weight, 1), int(r.top_reps)]
                                       for r in g.itertuples() if not pd.isna(r.e1rm)],
-                           "best3": [[d.date(), num(v, 1)] for d, v in zip(g["date"], roll) if not pd.isna(v)],
+                           "best3": [[d.date(), None if v is None else num(v, 1)] for d, v in best3],
                            "bodyweight": bool(g["bodyweight_lift"].iloc[0])}
 
     # -- 3 weekly hard sets per muscle (working sets, primary 1 / secondary 0.5)
@@ -566,7 +566,7 @@ def build_strength(cfg: dict, enriched: pd.DataFrame, sets: pd.DataFrame, weight
         before = g[g["date"] <= t1 - pd.Timedelta(days=28)]
         ref = before["e1rm"].iloc[-1] if len(before) else np.nan
         status = st.progression_status(g["trend_e1rm"].tolist())
-        if len(g) >= 2 and (g["date"].iloc[-1] - g["date"].iloc[-2]).days > 42:
+        if len(g) >= 2 and (g["date"].iloc[-1] - g["date"].iloc[-2]).days > st.BREAK_DAYS:
             status = "restart"  # first session after > 6 weeks off: a trend across the break means nothing
         if pd.isna(cur) and g["e1rm"].isna().all():
             status = "no e1RM"

@@ -6,6 +6,8 @@
   if (!D.init("strength")) return;
   const S = D.data;
   const M = S.muscle_map;
+  // "All" on this page starts at the first logged session, which is years before the first Garmin day
+  if (S.calendar.length && S.calendar[0].date < D.meta.first_day) D.meta.first_day = S.calendar[0].date;
   const root = document.getElementById("content");
   D.attention(root);
   D.kpis(root, S.kpis);
@@ -15,6 +17,53 @@
   const onFilter = (fn) => { filterHooks.push(fn); fn(); };
   const setFilter = (m) => { selected = selected === m ? null : m; filterHooks.forEach((f) => f()); };
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && selected) setFilter(selected); });
+
+  // ---------------------------------------------------------------- year stepper (‹ 2025 ›), shared by the panels that use it
+  // year = null follows the date range in the top bar. "All" is too long for the week and day grids: they show one year.
+  const YEARS = [...new Set(S.calendar.map((r) => r.date.slice(0, 4)))].sort();
+  const RANGE_LABELS = { "6w": "6 weeks", "3m": "3 months", "12m": "12 months", all: "All years" };
+  let year = null;
+  const shownYear = (oneYear) => year || (oneYear && D.range === "all" ? YEARS[YEARS.length - 1] : null);
+  const period = (oneYear) => {
+    const y = shownYear(oneYear);
+    if (!y) return { start: D.rangeStart(), end: D.meta.today };
+    const end = y + "-12-31";
+    return { start: y + "-01-01", end: end > D.meta.today ? D.meta.today : end };
+  };
+  const within = (iso, w) => iso >= w.start && iso <= w.end;
+  const rangeSeg = document.getElementById("range");
+  if (rangeSeg) rangeSeg.addEventListener("click", (e) => { if (e.target.closest("button")) year = null; }, true);  // before app.js redraws
+  function yearStepper(p, oneYear) {
+    if (!YEARS.length) return;
+    const box = D.el("div", { class: "year-step", role: "group", "aria-label": "Year" });
+    const prev = D.el("button", { type: "button" }, "‹"), next = D.el("button", { type: "button" }, "›");
+    const label = D.el("span", { class: "label" });
+    /** The year one step away, null for the top bar's range (one step after the last year), undefined if there is none. */
+    const target = (dir) => {
+      const y = shownYear(oneYear), last = YEARS.length - 1;
+      if (!y) return dir < 0 ? YEARS[last] : undefined;
+      const i = YEARS.indexOf(y) + dir;
+      if (i > last) return oneYear && D.range === "all" ? undefined : null;  // "All" shows the last year here anyway
+      return YEARS[i];
+    };
+    [[prev, -1], [next, 1]].forEach(([b, dir]) => b.addEventListener("click", () => {
+      const t = target(dir);
+      if (t === undefined) return;
+      document.querySelectorAll(".year-step .label").forEach((l) => l.removeAttribute("aria-live"));
+      label.setAttribute("aria-live", "polite");  // only the stepper in use announces the change
+      year = t; D.refresh();
+    }));
+    box.append(prev, label, next);
+    p.tools.prepend(box);
+    D.onRefresh(() => {
+      label.textContent = shownYear(oneYear) || RANGE_LABELS[D.range];
+      [[prev, -1, "Previous year"], [next, 1, "Next"]].forEach(([b, dir, name]) => {
+        const t = target(dir);
+        b.setAttribute("aria-disabled", String(t === undefined));
+        b.setAttribute("aria-label", t === undefined ? `${name}: none` : `${name}: ${t || RANGE_LABELS[D.range]}`);
+      });
+    });
+  }
 
   const fmtSet = (r) => r.bw ? (r.weight ? `BW+${D.fmt(r.weight, 1)}×${r.reps}` : `BW×${r.reps}`)
     : r.weight === null ? `${r.reps} reps` : `${r.implements === 2 ? "2×" : ""}${D.fmt(r.weight, r.weight % 1 ? 1 : 0)}×${r.reps}`;
@@ -165,66 +214,85 @@
   // ---------------------------------------------------------------- 2 e1RM small multiples (+ 9 bodyweight)
   {
     const p = D.panel(grid, { id: "e1rm", title: "Estimated 1RM per lift", full: true,
-      caption: "Estimated one-rep max per session for your six most-logged lifts, or the lifts for the muscle selected on the map.",
-      method: "Dots = best e1RM of each session (Epley), line = rolling best of the last 3 sessions. " +
+      caption: "Estimated one-rep max per session for the six lifts you trained most in the period shown, or the lifts for the muscle selected on the map.",
+      method: "Dots = best e1RM of each session (Epley), line = rolling best of the last 3 sessions; it stops where a lift paused for more than 6 weeks. " +
         `Pull-ups use bodyweight (${D.fmt(S.notes.bodyweight_kg, 1)} kg, last weigh-in) plus added load.` });
     const box = D.el("div", { style: "display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px" });
     p.body.appendChild(box);
+    yearStepper(p, false);
     const charts = [];
     const draw = () => {
+      const win = period(false), manyYears = Date.parse(win.end) - Date.parse(win.start) > 3 * 365 * 864e5;
       charts.forEach((c) => { c.inst.dispose(); D.charts.splice(D.charts.indexOf(c), 1); });
       charts.length = 0; box.innerHTML = "";
-      const list = selected ? Object.keys(S.e1rm).filter((ex) => (M.exercise_muscles[ex] || {})[selected]) : S.top_exercises;
-      if (!list.length) { D.placeholder(box, "no logged lift hits this muscle"); return; }
+      const n = (ex) => S.e1rm[ex].points.filter((x) => within(x[0], win)).length;
+      const trained = Object.keys(S.e1rm).filter((ex) => n(ex)).sort((a, b) => n(b) - n(a) || a.localeCompare(b));
+      const list = selected ? trained.filter((ex) => (M.exercise_muscles[ex] || {})[selected]) : trained.slice(0, 6);
+      if (!list.length) { D.placeholder(box, selected ? "no lift for this muscle in this period" : "no lifts logged in this period"); return; }
       list.forEach((ex) => {
         const E = S.e1rm[ex];
-        if (!E || !E.points.length) return;
         const cell = D.el("div");
         box.appendChild(cell);
         charts.push(D.chart(cell, (ctx) => {
           const c = ctx.c;
-          const pts = E.points.filter((x) => D.inRange(x[0]));
-          const start = pts.length ? ctx.start : E.points[0][0];
+          // only the period's values: older ones would stretch the y-axis although they are out of view
+          const pts = E.points.filter((x) => within(x[0], win)), best = E.best3.filter((x) => within(x[0], win));
           return D.base(ctx, {
             _aria: `e1RM trend for ${ex}`, legend: { show: false }, grid: { left: 8, right: 12, top: 30, bottom: 6, containLabel: true },
             title: { text: ex + (E.bodyweight ? " (incl. bodyweight)" : "") + " · kg", left: 0, top: 0, textStyle: { fontSize: 12, fontWeight: 600, color: c.ink } },
             tooltip: { trigger: "item", backgroundColor: c.surface, borderColor: c.axis, textStyle: { color: c.ink, fontSize: 12 },
               formatter: (q) => q.seriesName === "Session" ? `<b>${D.dateLabel(q.value[0])}</b><br>e1RM ${D.fmt(q.value[1], 1)} kg<br>top set ${q.value[2] === null ? "BW" : D.fmt(q.value[2], 1) + " kg"} × ${q.value[3]}` : `${D.dateLabel(q.value[0])}: best of 3 ${D.fmt(q.value[1], 1)} kg` },
-            xAxis: D.timeAxis(ctx, { min: start < ctx.start ? start : ctx.start, splitNumber: 3 }), yAxis: D.valueAxis(ctx, ""),  // small cell: few date ticks
-            series: [D.line("Best of 3", E.best3, c.s[0], { step: "end" }), D.dots("Session", E.points, c.s[0], ctx)],
+            xAxis: D.timeAxis(ctx, Object.assign({ min: win.start, max: win.end, splitNumber: 3 }, manyYears ? {
+              minInterval: 360 * 864e5, axisLabel: { color: c.muted, hideOverlap: true, fontSize: 11, formatter: "{yyyy}" } } : {})), yAxis: D.valueAxis(ctx, ""),  // small cell: few date ticks
+            series: [D.line("Best of 3", best, c.s[0], { step: "end" }), D.dots("Session", pts, c.s[0], ctx)],
           });
         }, "short"));
       });
     };
     onFilter(draw);
+    D.hooks.push(draw);
     if (S.bodyweight.length >= 2) {
       const bw = D.el("div", { style: "margin-top:8px" });
       p.body.appendChild(bw);
-      D.chart(bw, (ctx) => D.base(ctx, {
-        _aria: "Bodyweight entries", legend: { show: false }, grid: { left: 8, right: 12, top: 46, bottom: 6, containLabel: true },
-        title: { text: `Bodyweight (${S.bodyweight.length} entries, all shown, for reading strength against weight)`, left: 0, top: 0, textStyle: { fontSize: 12, fontWeight: 600, color: ctx.c.ink2 } },
-        xAxis: D.timeAxis(ctx, { min: S.bodyweight[0][0] }), yAxis: D.valueAxis(ctx, "kg"),
-        series: [D.line("Bodyweight", S.bodyweight, ctx.c.neutral, { showSymbol: true, step: "end" })],
-      })).el.style.height = "160px";
+      D.chart(bw, (ctx) => {
+        const win = period(false);
+        const pts = S.bodyweight.filter((x) => within(x[0], win));
+        const before = S.bodyweight.filter((x) => x[0] < win.start).pop();  // the weight the period starts with: line only, no dot
+        return D.base(ctx, {
+          _aria: "Bodyweight entries", legend: { show: false }, grid: { left: 8, right: 12, top: 46, bottom: 6, containLabel: true },
+          title: { text: `Bodyweight (${pts.length} ${pts.length === 1 ? "entry" : "entries"})`, left: 0, top: 0, textStyle: { fontSize: 12, fontWeight: 600, color: ctx.c.ink2 } },
+          xAxis: D.timeAxis(ctx, { min: win.start, max: win.end }), yAxis: D.valueAxis(ctx, "kg"),
+          series: [D.line("Bodyweight", [...(before && pts.length ? [{ value: [win.start, before[1]], symbol: "none" }] : []), ...pts], ctx.c.neutral, { showSymbol: true, step: "end" })],
+        });
+      }).el.style.height = "160px";
     }
   }
 
   // ---------------------------------------------------------------- 3 weekly hard sets per muscle
   {
     const W = S.weekly_sets;
+    const weeksShown = () => {
+      const win = period(true);
+      return W.weeks.filter((w) => w >= D.weekStart(win.start) && w <= win.end && w >= D.weekStart(W.logged_from));
+    };
     const p = D.panel(grid, { id: "weeklysets", title: "Weekly sets per muscle", full: true,
       caption: `Sets per muscle per week against a ${W.band[0]}–${W.band[1]} set target: pale = below, blue = in band, orange = above.`,
       method: `Working sets per ISO week (primary 1, secondary ½). ` +
-        `Logged sets start ${D.dateLabel(W.logged_from)}; earlier sessions were tracked in another app (export pending), so older weeks are empty, not zero.` +
+        `Logged sets start ${D.dateLabel(W.logged_from)}. An empty week has no logged sets; hover a cell or open the table for the numbers.` +
         (S.legs_note ? ` Legs: ${D.esc(D.isoDatesToLabels(S.legs_note))}.` : ""),
       table: () => {
-        const weeks = W.weeks.filter((w) => w >= D.weekStart(D.rangeStart()) && w >= D.weekStart(W.logged_from));
+        const weeks = weeksShown();
         return { cols: [{ key: "m", label: "Muscle" }, ...weeks.map((w) => ({ key: w, label: w.slice(5), num: true, fmt: (v) => D.fmt(v, 1) }))],
           rows: W.regions.filter((m) => !selected || m === selected).map((m) => Object.assign({ m: W.labels[m] }, Object.fromEntries(weeks.map((w) => [w, W.values[m][W.weeks.indexOf(w)]])))) };
       } });
+    yearStepper(p, true);
     const ch = D.chart(p.body, (ctx) => {
       const c = ctx.c;
-      const weeks = W.weeks.filter((w) => w >= D.weekStart(ctx.start) && w >= D.weekStart(W.logged_from));
+      const weeks = weeksShown();
+      const cell = (ctx.width - 100) / Math.max(1, weeks.length);  // px per week next to the muscle names
+      const roomy = cell >= 27;  // room for a number like 10.5; narrower cells show colour only
+      const every = cell < 10 ? 3 : 1;  // phones: a label per quarter
+      const month = (w) => new Date(w + "T00:00:00").toLocaleDateString("en-GB", { month: "short" });
       const regions = W.regions.filter((m) => !selected || m === selected).slice().reverse();
       const data = [];
       const fill = (v) => (!v ? c.seq[0] : v < W.band[0] ? c.seq[2] : v <= W.band[1] ? c.seq[5] : c.over);
@@ -237,13 +305,15 @@
         grid: { left: 8, right: 16, top: 8, bottom: 44, containLabel: true },
         tooltip: { backgroundColor: c.surface, borderColor: c.axis, textStyle: { color: c.ink, fontSize: 12 },
           formatter: (q) => `${D.esc(W.labels[regions[q.value[1]]])}, week of ${D.dateLabel(weeks[q.value[0]])}: <b>${D.fmt(q.value[2], 1)} sets</b>` + (weeks[q.value[0]] === W.current_week ? " (week in progress)" : "") },
-        xAxis: { type: "category", data: weeks.map((w) => w.slice(5)), axisLine: { lineStyle: { color: c.axis } }, axisTick: { show: false }, axisLabel: { color: c.muted, fontSize: 11 } },
+        xAxis: { type: "category", data: weeks.map((w) => w.slice(5)), axisLine: { lineStyle: { color: c.axis } }, axisTick: { show: false },
+          // narrow cells: name the month at its first full week instead of every date
+          axisLabel: roomy ? { color: c.muted, fontSize: 11 } : { color: c.muted, fontSize: 11, hideOverlap: true, interval: (i) => weeks[i].slice(8) <= "07" && (Number(weeks[i].slice(5, 7)) - 1) % every === 0, formatter: (v, i) => month(weeks[i]) } },
         yAxis: { type: "category", data: regions.map((m) => W.labels[m]), axisLine: { show: false }, axisTick: { show: false }, axisLabel: { color: c.ink2, fontSize: 11 } },
         visualMap: { type: "piecewise", orient: "horizontal", left: 0, bottom: 0, itemWidth: 12, itemHeight: 12, textStyle: { color: c.ink2, fontSize: 11 },
           pieces: [{ value: 0, label: "0", color: c.seq[0] }, { gt: 0, lt: W.band[0], label: `< ${W.band[0]}`, color: c.seq[2] },
             { gte: W.band[0], lte: W.band[1], label: `${W.band[0]}–${W.band[1]} (band)`, color: c.seq[5] }, { gt: W.band[1], label: `> ${W.band[1]}`, color: c.over }] },
-        series: [{ type: "heatmap", data, itemStyle: { borderColor: c.surface, borderWidth: 2, borderRadius: 3 },
-          label: { show: true, fontSize: 11, formatter: (q) => (q.value[2] ? D.fmt(q.value[2], q.value[2] % 1 ? 1 : 0) : "") } }],
+        series: [{ type: "heatmap", data, itemStyle: { borderColor: c.surface, borderWidth: cell < 10 ? 0.5 : cell < 16 ? 1 : 2, borderRadius: cell < 10 ? 1 : 3 },
+          label: { show: roomy, fontSize: 11, formatter: (q) => (q.value[2] ? D.fmt(q.value[2], q.value[2] % 1 ? 1 : 0) : "") } }],
       };
     });
     const resize = () => { const n = selected ? 1 : W.regions.length; ch.el.style.height = (60 + n * 22) + "px"; ch.inst.resize(); ch.draw(); };
@@ -257,25 +327,54 @@
     const p = D.panel(grid, { id: "sessions", title: "Session calendar",
       caption: `One mark per session, coloured by split day (${S.split.join(" → ")}); gray = no sets logged in the notes.`,
       table: () => ({ cols: [{ key: "date", label: "Date" }, { key: "type", label: "Type", fmt: (v) => TYPES[v] || v }, { key: "title", label: "Note" }, { key: "min", label: "Min", num: true }, { key: "sets", label: "Sets", num: true }],
-        rows: S.calendar.filter((r) => D.inRange(r.date)).reverse() }) });
-    D.chart(p.body, (ctx) => {
+        rows: S.calendar.filter((r) => within(r.date, period(true))).reverse() }) });
+    yearStepper(p, true);
+    /** Split the period at month starts into as many stacked rows as it takes to keep the day cells readable. */
+    const calRows = (win, width) => {
+      const months = [];
+      for (let d = win.start; d <= win.end;) {
+        const [y, m] = d.split("-").map(Number);
+        const next = m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
+        const last = D.addDays(next, -1);
+        months.push([d, last < win.end ? last : win.end]);
+        d = next;
+      }
+      const weeks = (Date.parse(win.end) - Date.parse(win.start)) / 6048e5 + 1;
+      const n = Math.min(months.length, Math.max(1, Math.ceil(weeks * 11 / Math.max(1, width - 40)))), per = Math.ceil(months.length / n);
+      const rows = [];
+      for (let i = 0; i < months.length; i += per) rows.push([months[i][0], months[Math.min(i + per, months.length) - 1][1]]);
+      return rows;
+    };
+    const ROW_H = 152;
+    const cal = D.chart(p.body, (ctx) => {
       const c = ctx.c;
-      const start = ctx.start;
+      const win = period(true), rows = calRows(win, ctx.width);
+      const shown = S.calendar.filter((r) => within(r.date, win));
+      const weeksIn = ([a, b]) => (Date.parse(D.weekStart(b)) - Date.parse(D.weekStart(a))) / 6048e5 + 1;
+      const cellW = Math.min(24, (ctx.width - 40) / Math.max(...rows.map(weeksIn)));  // one width for all rows, so they line up
+      const mark = Math.max(5, Math.min(12, cellW - 3));
       const order = ["push", "pull", "shoulders", "legs", "core", "other", "unlogged"];
-      const present = order.filter((t) => S.calendar.some((r) => r.type === t && D.inRange(r.date)));
+      const present = order.filter((t) => shown.some((r) => r.type === t));
       return {
         _aria: "Strength sessions by type on a calendar", animation: false,
         legend: { top: 0, left: 0, icon: "roundRect", itemWidth: 12, itemHeight: 10, textStyle: { color: c.ink2, fontSize: 12 }, data: present.map((t) => TYPES[t] || t) },
         tooltip: { backgroundColor: c.surface, borderColor: c.axis, textStyle: { color: c.ink, fontSize: 12 },
           formatter: (q) => `<b>${D.dateLabel(q.value[0])}</b><br>${q.seriesName}${q.data.title ? " · " + D.esc(q.data.title) : ""}<br>${q.data.min ?? "–"} min${q.data.sets ? ", " + q.data.sets + " sets" : ""}` },
-        calendar: { range: [start, ctx.end], top: 48, left: 30, right: 10, bottom: 8, cellSize: ["auto", 16], orient: "horizontal",
+        calendar: rows.map((range, i) => ({ range, top: 48 + i * ROW_H, left: 30, cellSize: [cellW, 16], orient: "horizontal",
           itemStyle: { color: c.surface2, borderColor: c.surface, borderWidth: 2 }, splitLine: { show: false }, yearLabel: { show: false },
-          dayLabel: { color: c.muted, fontSize: 11, firstDay: 1, nameMap: ["S", "M", "T", "W", "T", "F", "S"] }, monthLabel: { color: c.muted, fontSize: 11 } },
-        series: present.map((t) => ({ type: "scatter", coordinateSystem: "calendar", name: TYPES[t] || t, symbol: "roundRect", symbolSize: 12,
+          dayLabel: { color: c.muted, fontSize: 11, firstDay: 1, nameMap: ["S", "M", "T", "W", "T", "F", "S"] }, monthLabel: { color: c.muted, fontSize: 11 } })),
+        series: rows.flatMap((range, i) => present.map((t) => ({ type: "scatter", coordinateSystem: "calendar", calendarIndex: i, name: TYPES[t] || t, symbol: "roundRect", symbolSize: mark,
           itemStyle: { color: typeColor(c, t) },
-          data: S.calendar.filter((r) => r.type === t && D.inRange(r.date)).map((r) => ({ value: [r.date, 1], title: r.title, min: r.min, sets: r.sets })) })),
+          data: shown.filter((r) => r.type === t && r.date >= range[0] && r.date <= range[1]).map((r) => ({ value: [r.date, 1], title: r.title, min: r.min, sets: r.sets })) }))),
       };
-    }).el.style.height = "230px";
+    });
+    // the height follows the number of rows (narrow screens stack the year)
+    const fit = () => {
+      const h = 16 + calRows(period(true), cal.el.clientWidth).length * ROW_H + "px";
+      if (cal.el.style.height !== h) { cal.el.style.height = h; cal.inst.resize(); }
+    };
+    D.onRefresh(fit);
+    window.addEventListener("resize", fit);
   }
 
   // ---------------------------------------------------------------- 4 push / pull balance
@@ -289,7 +388,7 @@
       _aria: "Push to pull ratio", legend: { show: false },
       xAxis: D.timeAxis(ctx), yAxis: D.valueAxis(ctx, "push ÷ pull", { min: 0, scale: false }),
       tooltip: Object.assign(D.base(ctx).tooltip, { formatter: D.tooltipFormatter((v) => D.fmt(v, 2)) }),
-      series: [D.line("Push/pull ratio", B.weeks.map((w, i) => [w, B.ratio[i]]).filter((x) => x[1] !== null), ctx.c.s[0], { showSymbol: true, symbolSize: 6,
+      series: [D.line("Push/pull ratio", B.weeks.map((w, i) => [w, B.ratio[i]]).filter((x) => x[0] >= D.weekStart(ctx.start)), ctx.c.s[0], { showSymbol: true, symbolSize: 6,
         markLine: { silent: true, symbol: "none", lineStyle: { color: ctx.c.ink2, width: 1, type: "solid" }, label: { formatter: "balanced", color: ctx.c.ink2, position: "insideEndTop" }, data: [{ yAxis: 1 }] } })],
     }), "short");
   }
