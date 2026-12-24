@@ -40,7 +40,7 @@ often off): sync, then re-import the notes, rebuild the metrics and site, and wr
 
 | Layer | Files | Personal or reusable? |
 |---|---|---|
-| **Ingestion** | `garmin_sync.py`, `notes_import.py`, `fitbod_import.py`, `src/adapters/strava_archive.py` | **Personal.** Rewrite for your sources. |
+| **Ingestion** | `garmin_sync.py`, `notes_import.py`, `fitbod_import.py`, `workout_app_import.py`, `src/adapters/strava_archive.py` | **Personal.** Rewrite for your sources. |
 | **Storage** | `garmin.db`: daily wellness, intraday series, activities, per-second FIT records, manual sets (schema in `AGENTS.md`) | Reusable as a model. Keep the conventions. |
 | **Adapter seam** | `garmin-dashboards/src/adapters/source.py` | The one file you must adapt. It maps storage onto canonical DataFrames. |
 | **Metrics** | `garmin-dashboards/src/metrics/*.py` + tests | Mostly reusable. They only see canonical columns. |
