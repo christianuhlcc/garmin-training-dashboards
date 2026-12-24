@@ -26,6 +26,9 @@ def server(tmp_path_factory):
     site = tmp / "site"
     site.mkdir()
     (site / "strength.md").write_text("# Strength\n\n- Data through: 2026-11-29\n\n| Exercise | Status |\n|---|---|\n| Back Squat | Rebuilding |\n")
+    for y in (2024, 2025):
+        (site / f"year-{y}.md").write_text(f"# Year {y}\n\n- Data through: 2025-12-24\n\n| {y}-01-03 | notebook | push |\n")
+    (site / "year-draft.md").write_text("not a year")
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
@@ -144,13 +147,21 @@ async def test_full_flow_tool_call_and_refresh(server):
                 init = await session.initialize()
                 assert "logbook_read_page" in (init.instructions or "")
                 names = {t.name for t in (await session.list_tools()).tools}
-                assert {"logbook_list_pages", "logbook_read_page"} <= names
+                assert {"logbook_list_pages", "logbook_read_page", "logbook_read_year"} <= names
+                assert "logbook_read_year" in init.instructions
                 res = await session.call_tool("logbook_read_page", {"page": "strength"})
                 assert "Rebuilding" in res.content[0].text
                 listed = await session.call_tool("logbook_list_pages", {})
                 assert "strength:" in listed.content[0].text and "2026-11-29" in listed.content[0].text
                 bad = await session.call_tool("logbook_read_page", {"page": "../../etc/passwd"})
                 assert bad.is_error
+                assert "years (logbook_read_year): 2024, 2025 (data through 2025-12-24)" in listed.content[0].text
+                year = await session.call_tool("logbook_read_year", {"year": 2025})
+                assert not year.is_error and "2025-01-03 | notebook" in year.content[0].text
+                missing = await session.call_tool("logbook_read_year", {"year": 1999})
+                assert missing.is_error and "2024, 2025" in missing.content[0].text
+                for invalid in ("../strength", "draft", None, -2025):
+                    assert (await session.call_tool("logbook_read_year", {"year": invalid})).is_error, invalid
 
     # refresh rotates: the new pair works, the old refresh token and old access token are dead
     new = httpx.post(f"{issuer}/token", data={"grant_type": "refresh_token", "refresh_token": tok["refresh_token"],

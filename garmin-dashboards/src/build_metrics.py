@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 from src.adapters import source as src, strava_archive
-from src.metrics import attention, common, cycling as cyc, health as hl, readiness as rd, strength as st
+from src.metrics import attention, common, cycling as cyc, health as hl, readiness as rd, strength as st, years
 
 # numpy 2 + pandas 2.2 emit this for ordinary Timestamp - Timedelta arithmetic; not actionable here.
 warnings.filterwarnings("ignore", message="The 'generic' unit for NumPy timedelta is deprecated")
@@ -415,7 +415,8 @@ def build_cycling(cfg: dict, enriched: pd.DataFrame, weight: pd.DataFrame, vo2: 
                "days_since_long": long_rides["days_since_long"], "long_min": long_min, "effort_flag": effort["flag"]}
     weekly = pd.DataFrame({"hours": non_e.groupby("week")["hours"].sum(), "rides": non_e.groupby("week").size(),
                            "load": non_e.groupby("week")["load"].sum()})
-    return payload, {"budget": budget, "summary": summary, "weekly": weekly}
+    return payload, {"budget": budget, "summary": summary, "weekly": weekly,
+                     "rides": non_e[["date", "km", "hours", "elev_gain_m"]]}
 
 
 # =========================================================================== weekly overview
@@ -692,6 +693,10 @@ def build_strength(cfg: dict, enriched: pd.DataFrame, sets: pd.DataFrame, weight
                "next_session": st.next_session(split, logged[["date", "type"]], mr, emap, prog, today)}
     wk = w["date"].map(lambda d: pd.Timestamp(common.week_start(d)))
     summary["_weekly"] = pd.DataFrame({"sessions": logged.groupby("week").size(), "hard_sets": w.groupby(wk).size()})
+    # year files only: note log first, Garmin without a note as a fallback (metrics/years.py)
+    unlinked = garmin_sess[~garmin_sess["activity_id"].isin(linked)]
+    cutoff = scfg.get("garmin_fallback_before", years.GARMIN_FALLBACK_BEFORE)
+    summary["_years"] = {"sessions": years.strength_sessions(logged, unlinked, cutoff), "best": sb, "cutoff": cutoff}
     return payload, summary, s, mr
 
 
@@ -971,6 +976,7 @@ def main():
     # strength history starts at the first logged set (Fitbod import reaches back before the first Garmin day)
     str_first = min(first_day, pd.to_datetime(sets["date"]).min().date()) if len(sets) else first_day
     strength_payload, str_summary, prepared_sets, mrows = build_strength(cfg, enriched, sets, weight, today, str_first)
+    year_parts = str_summary.pop("_years")
     health_payload, health_summary, health_frame = build_health(cfg, daily, sleep, hrv, weight, vo2, enriched, today)
     weekly = build_weekly(today, cyc_extra["weekly"], str_summary.pop("_weekly"), health_frame)
     if health_summary.get("readiness"):  # same dict as in the health payload: the Overview card shows both
@@ -1024,6 +1030,10 @@ def main():
     write_payload("health", health_payload)
     write_payload("index", index_payload)
     write_payload("reviews", reviews_payload)
+    # no page behind it, so no .js twin for the browser (render_md.write_years turns it into year-<year>.md)
+    year_payload = {"meta": meta, "years": years.build(rides=cyc_extra["rides"], today=today, **year_parts)}
+    (BUILD / "data" / "years.json").write_text(json.dumps(common.clean(year_payload), separators=(",", ":"), ensure_ascii=False))
+    log(f"payload years: {', '.join(year_payload['years'])}")
     log(f"done in {time.time() - t_start:.1f} s (data through {data_through})")
 
 

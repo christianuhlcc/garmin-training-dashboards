@@ -25,6 +25,7 @@ STATUS = {
 FACTOR = {"ok": "OK", "caution": "Caution", "poor": "Poor"}  # readiness factors (site/static/index.js)
 WEEKS = 8  # recent weeks shown for weekly charts
 DAYS = 14  # recent days shown for daily charts
+MAX_BYTES = 30_000  # upper limit per file
 
 
 # ------------------------------------------------------------------------------------------- helpers
@@ -377,6 +378,67 @@ def _text(x) -> str:
     return str(x)
 
 
+def _top(r: dict | None, with_date: bool = False) -> str | None:
+    if not r or r.get("reps") is None:
+        return None
+    return fmt_set(r) + (f" ({r['date']})" if with_date else "")
+
+
+def render_year(y: dict, meta: dict, max_exercises: int | None = None) -> str:
+    """One calendar year (metrics/years.py). No page behind it, so no .html link."""
+    st, cyc = y.get("strength"), y["cycling"]
+    until = f" · year to date (until {meta.get('data_through')})" if y.get("to_date") else ""
+    stale = " **(stale: data is older than expected)**" if meta.get("stale") else ""
+    out = [f"# Year {y['year']}\n\n"
+           f"- Data through: {meta.get('data_through', '–')}{stale} · generated {meta.get('generated_at', '–')}{until}\n"
+           f"- Source rule for strength: notebook first; Garmin only without a note and before {y['cutoff']}\n"
+           "- – = not recorded (not zero). Garmin sessions have duration and heart rate only, no sets or weights\n\n"]
+    out.append("## Strength by month\n\n")
+    if not st:
+        out.append("_no strength data recorded in this year_\n")
+    else:
+        if y.get("strength_from"):
+            out.append(f"Strength records start in {y['strength_from']}.\n\n")
+        ms = st["months"]
+        cols = ("sessions", "notebook", "garmin", "ignored", "min", "sets")
+        total = [sum(known) if (known := [m[c] for m in ms if m[c] is not None]) else None for c in cols]
+        out.append(table(["Month", "Sessions", "Notebook", "Garmin", "Not counted", "Minutes", "Hard sets"],
+                         [[m["month"]] + [m[c] for c in cols] for m in ms] + [["Total"] + total]))
+        out.append("\nSessions = notebook + Garmin. Hard sets cover notebook sessions only.")
+        no_min = sum(s["min"] is None for s in st["sessions"])
+        out.append(f" Minutes are missing for {no_min} session(s) without a Garmin recording.\n" if no_min else "\n")
+        if st["not_counted"]:
+            out.append("\nNot counted (Garmin session without a note, maybe a forgotten entry): "
+                       + ", ".join(f"{s['date']} ({cell(s['min'])} min)" for s in st["not_counted"]) + "\n")
+        out.append("\n## Strength sessions\n\n" + table(
+            ["Date", "Source", "Split day", "Title", "Min", "Avg HR", "Hard sets", "Tonnage kg"],
+            [[s["date"], s["source"], s["type"], s["title"], s["min"], s["avg_hr"], s["sets"], s["tonnage"]] for s in st["sessions"]]))
+        ex = st["exercises"]
+        shown = ex[:max_exercises]
+        out.append("\n## Exercises (notebook only, most trained first)\n\nTop set = heaviest set of a session; dumbbells per hand; "
+                   "BW = bodyweight. e1RM = Epley, sets of 1–12 reps, bodyweight included for bodyweight lifts.\n\n")
+        out.append(table(["Exercise", "Sessions", "Hard sets", "First top set", "Heaviest top set", "Best e1RM kg", "e1RM date"],
+                         [[e["exercise"], e["sessions"], e["sets"], _top(e["first"], True), _top(e["heaviest"], True), e["e1rm"], e["e1rm_date"]]
+                          for e in shown]))
+        if len(shown) < len(ex):
+            out.append(f"\n{len(ex) - len(shown)} rarely trained exercise(s) left out to keep this file small.\n")
+    t = cyc["total"]
+    out.append("\n## Cycling by month (without e-bike)\n\n" + (table(
+        ["Month", "Rides", "km", "Hours", "Elevation m"],
+        [[m["month"], m["rides"], m["km"], m["hours"], m["elev_m"]] for m in cyc["months"]]
+        + [["Total", t["rides"], t["km"], t["hours"], t["elev_m"]]]) if t["rides"] else "_no rides recorded in this year_\n"))
+    return "".join(out)
+
+
+def fit_year(y: dict, meta: dict, limit: int = MAX_BYTES) -> str:
+    """render_year below limit bytes: drops the least trained exercises, never sessions."""
+    text, n = render_year(y, meta), len((y.get("strength") or {}).get("exercises") or [])
+    while len(text.encode()) >= limit and n > 0:
+        n -= 1
+        text = render_year(y, meta, n)
+    return text
+
+
 # ------------------------------------------------------------------------------------------- entry points
 
 def write_all(pages: dict) -> list[str]:
@@ -394,6 +456,21 @@ def write_all(pages: dict) -> list[str]:
     return done
 
 
+def write_years() -> list[str]:
+    """Write build/site/year-<year>.md for every year in build/data/years.json; returns the years written."""
+    src = DATA / "years.json"
+    if not src.exists():
+        print("[md] skipping years: no payload (run make metrics)", file=sys.stderr)
+        return []
+    d = json.loads(src.read_text())
+    for y, payload in d["years"].items():
+        text = fit_year(payload, d["meta"])
+        (OUT / f"year-{y}.md").write_text(text)
+        print(f"[md] year-{y}.md ({len(text.encode()) // 1024} kB)", file=sys.stderr)
+    return list(d["years"])
+
+
 if __name__ == "__main__":
     from src.build_site import PAGES
     write_all(PAGES)
+    write_years()

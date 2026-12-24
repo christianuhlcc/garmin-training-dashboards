@@ -62,6 +62,7 @@ strength:
   weekly_sets_band: [10, 20]            # reference band per muscle group
   recency_half_life_days: 3
   garmin_only_sessions: session_level   # decided 2026-11-14: Garmin auto-detected sets are not used for lifts
+  garmin_fallback_before: 2026-10-01    # year files only: Garmin sessions without a note count before this date, later ones are "not counted"
 
 health:
   baseline_days: 60
