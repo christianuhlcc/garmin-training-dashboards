@@ -19,6 +19,7 @@ into a local SQLite database. Use this file to understand what is where before q
 | `.env` | `GARMIN_API_KEY=...` (secret, never print or commit it). |
 | `.garmin_token` | Cached 24h bearer token (secret, auto-managed). |
 | `garmin-dashboards/` | Local Cycling / Strength / Health dashboards (static HTML in `garmin-dashboards/build/site/index.html`, rebuilt by `daily.sh`). Reads `garmin.db` read-only, writes only its own `build/`. See its `README.md`, `DATA_INVENTORY.md`, `DATA_GAPS.md`. Derived metrics (TRIMP, CTL/ATL, zones, NP, e1RM, muscle sets, baselines) are queryable in `garmin-dashboards/build/metrics.duckdb`. |
+| `garmin-dashboards/build/site/year-<year>.md` | One calendar year as text (no page behind it): strength per month, every strength session, per-exercise summary, cycling per month without e-bike. Only here, Garmin strength sessions without a note count too, if before `strength.garmin_fallback_before` (2026-10-01); later ones are listed as "not counted". Logic: `garmin-dashboards/src/metrics/years.py`. |
 | `garmin-dashboards/build/site/*.md` | **Read these first when asked about training, health or a dashboard.** Text twin of each page (`index.md`, `strength.md`, `health.md`, `cycling.md`, `reviews.md`, `map.md`): the same numbers and status words the user sees, from the same build. Live copies at https://logbook.uhl-steine-scherben.org/<page>.md (password-protected). |
 
 ## Refreshing data

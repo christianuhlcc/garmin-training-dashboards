@@ -8,7 +8,7 @@ logbook (`deploy/server/setup.sh`, section "personal MCP server").
 
 | Source | Scope | Tools | Data |
 |---|---|---|---|
-| `logbook` | `logbook:read` | `logbook_list_pages`, `logbook_read_page(page)` | The dashboards' `.md` twins (`/srv/garmin/site/*.md`, rebuilt after every sync) |
+| `logbook` | `logbook:read` | `logbook_list_pages`, `logbook_read_page(page)`, `logbook_read_year(year)` | The dashboards' `.md` twins and one `year-<year>.md` per calendar year (`/srv/garmin/site/*.md`, rebuilt after every sync) |
 
 Adding a source: `pmcp/sources/<name>.py` with a `Source` (tools named `<name>_<verb>`, scope `<name>:read`), listed in
 `pmcp/sources/__init__.py`. The server instructions are the sources' paragraphs joined, so Claude learns when to call it.

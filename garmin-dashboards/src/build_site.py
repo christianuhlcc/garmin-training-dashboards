@@ -43,6 +43,7 @@ def main():
         (OUT / f"{page}.html").write_text(tpl.render(page=page, title=title, question=question, inline_svg=inline_svg))
         print(f"[site] {page}.html", file=sys.stderr)
     render_md.write_all(PAGES)  # text twin of each page for LLMs (build/site/<page>.md)
+    render_md.write_years()     # one file per calendar year, no page behind it (build/site/year-<year>.md)
 
 
 if __name__ == "__main__":
