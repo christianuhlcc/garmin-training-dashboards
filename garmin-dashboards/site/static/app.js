@@ -314,7 +314,7 @@
     const c = {
       el, inst,
       draw() {
-        const opt = build({ c: D.colors(), start: D.rangeStart(), end: D.meta.today });
+        const opt = build({ c: D.colors(), start: D.rangeStart(), end: D.meta.today, width: el.clientWidth });
         if (!opt) return;
         if (opt._aria) el.setAttribute("aria-label", opt._aria);
         delete opt._aria;

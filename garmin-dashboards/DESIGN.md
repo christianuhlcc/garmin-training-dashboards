@@ -231,6 +231,7 @@ Soft and friendly, but quiet: generous rounding and pill shapes, gentle raised-s
 ### Buttons
 - **Shape:** gently rounded (8px) for segmented and theme buttons; 6px for the small panel tool buttons ("Table").
 - **Segmented control** (date range): buttons share one hairline-bordered pill-ish group (8px), separated by inner hairlines. Unselected is pencil text on sheet; selected (`aria-pressed="true"`) is ink text at weight 600 on raised sheet.
+- **Year stepper** (`‹ 2025 ›`, Strength page): panel tool buttons around the shown period. All steppers on the page share one year; one step past the last year returns to the date range in the top bar, and picking a range there resets it. Grids that show single weeks or days show one year under "All".
 - **Theme button:** same shape as the segmented buttons, standalone, labelled "Auto" / "Dark" / "Light".
 - **Panel tool button:** transparent, hairline border, 12px pencil text; pressed state uses raised sheet.
 - **Focus:** a 2px Logbook Blue outline offset by 2px on every button, link and focusable region. Hover shifts nav links to raised sheet.

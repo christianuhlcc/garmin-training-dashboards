@@ -435,3 +435,12 @@ def test_heat_track_trims_200m_ends_and_encodes_deltas():
     assert (lat.min() - 48.0) * 110_574 == pytest.approx(200, abs=15) and (48.0 + 5000 / 110_574 - lat.max()) * 110_574 == pytest.approx(200, abs=15)
     assert len(lat) <= 3  # a straight line simplifies to its end points
     assert cycling.heat_track(_track(*_line(48.0, 48.002, 50))) is None  # shorter than the trim
+
+
+def test_rolling_best_starts_over_after_a_break():
+    d = pd.to_datetime(["2022-01-01", "2022-01-05", "2022-01-08", "2022-01-12", "2026-05-01", "2026-05-03"])
+    got = strength.rolling_best(pd.Series(d), pd.Series([80.0, 70.0, float("nan"), 75.0, 50.0, 55.0]))
+    assert [(str(t.date()), v) for t, v in got] == [
+        ("2022-01-01", 80), ("2022-01-05", 80), ("2022-01-12", 80),
+        ("2022-01-13", None),                     # the line stops here ...
+        ("2026-05-01", 50), ("2026-05-03", 55)]   # ... and the old 80 kg no longer counts as "best of 3"

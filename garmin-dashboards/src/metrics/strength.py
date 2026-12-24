@@ -146,6 +146,25 @@ def session_best(s: pd.DataFrame) -> pd.DataFrame:
                  "sets", "reps_total", "bodyweight_lift"])
 
 
+BREAK_DAYS = 42  # more than 6 weeks without a lift = a break: no trend across it
+
+
+def rolling_best(dates: pd.Series, e1rms: pd.Series, n: int = 3) -> list[tuple]:
+    """[(date, best e1RM of the last n sessions)], oldest first. Starts over after a break, with a (date, None) entry
+    the day after the last session before it, so a chart line stops there instead of bridging months or years."""
+    out, window, prev = [], [], None
+    for d, v in zip(dates, e1rms):
+        if pd.isna(v):
+            continue
+        if prev is not None and (d - prev).days > BREAK_DAYS:
+            out.append((prev + pd.Timedelta(days=1), None))
+            window = []
+        window = (window + [float(v)])[-n:]
+        out.append((d, max(window)))
+        prev = d
+    return out
+
+
 def progression_status(e1rms: list[float], tol: float = 0.01) -> str:
     """progressing / flat / regressing / rebuilding from the last sessions' trend e1RM (oldest first, see trend_e1rm).
     Compares the best of the last 3 sessions with the best of the 3 before them; flat = no gain across 3 sessions.
