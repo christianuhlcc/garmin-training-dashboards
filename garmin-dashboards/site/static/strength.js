@@ -211,6 +211,28 @@
   const grid = D.el("div", { class: "grid" });
   root.appendChild(grid);
 
+  const liftTitle = (ex) => ex + (S.e1rm[ex].bodyweight ? " (incl. bodyweight)" : "") + " · kg";
+  /** The lifts with an e1RM in the window, most sessions first: the top six, or all that train the selected muscle. */
+  const liftsIn = (win) => {
+    const n = (ex) => S.e1rm[ex].points.filter((x) => within(x[0], win)).length;
+    const trained = Object.keys(S.e1rm).filter((ex) => n(ex)).sort((a, b) => n(b) - n(a) || a.localeCompare(b));
+    return selected ? trained.filter((ex) => (M.exercise_muscles[ex] || {})[selected]) : trained.slice(0, 6);
+  };
+  /** One lift's e1RM chart: a dot per session, a line for the best of 3. */
+  const e1rmOption = (ctx, ex, win, extra, dots = {}) => {
+    const c = ctx.c, E = S.e1rm[ex];
+    // only the period's values: older ones would stretch the y-axis although they are out of view
+    const inWin = (pts) => pts.filter((x) => within(x[0], win));
+    return D.base(ctx, Object.assign({
+      legend: { show: false }, grid: { left: 8, right: 12, top: 30, bottom: 6, containLabel: true },
+      title: { text: liftTitle(ex), left: 0, top: 0, textStyle: { fontSize: 12, fontWeight: 600, color: c.ink } },
+      tooltip: { trigger: "item", backgroundColor: c.surface, borderColor: c.axis, textStyle: { color: c.ink, fontSize: 12 },
+        formatter: (q) => q.seriesName === "Session" ? `<b>${D.dateLabel(q.value[0])}</b><br>e1RM ${D.fmt(q.value[1], 1)} kg<br>top set ${q.value[2] === null ? "BW" : D.fmt(q.value[2], 1) + " kg"} × ${q.value[3]}` : `${D.dateLabel(q.value[0])}: best of 3 ${D.fmt(q.value[1], 1)} kg` },
+      yAxis: D.valueAxis(ctx, ""),
+      series: [D.line("Best of 3", inWin(E.best3), c.s[0], { step: "end" }), D.dots("Session", inWin(E.points), c.s[0], ctx, dots)],
+    }, extra));
+  };
+
   // ---------------------------------------------------------------- 2 e1RM small multiples (+ 9 bodyweight)
   {
     const p = D.panel(grid, { id: "e1rm", title: "Estimated 1RM per lift", full: true,
@@ -225,28 +247,16 @@
       const win = period(false), manyYears = Date.parse(win.end) - Date.parse(win.start) > 3 * 365 * 864e5;
       charts.forEach((c) => { c.inst.dispose(); D.charts.splice(D.charts.indexOf(c), 1); });
       charts.length = 0; box.innerHTML = "";
-      const n = (ex) => S.e1rm[ex].points.filter((x) => within(x[0], win)).length;
-      const trained = Object.keys(S.e1rm).filter((ex) => n(ex)).sort((a, b) => n(b) - n(a) || a.localeCompare(b));
-      const list = selected ? trained.filter((ex) => (M.exercise_muscles[ex] || {})[selected]) : trained.slice(0, 6);
+      const list = liftsIn(win);
       if (!list.length) { D.placeholder(box, selected ? "no lift for this muscle in this period" : "no lifts logged in this period"); return; }
       list.forEach((ex) => {
-        const E = S.e1rm[ex];
         const cell = D.el("div");
         box.appendChild(cell);
-        charts.push(D.chart(cell, (ctx) => {
-          const c = ctx.c;
-          // only the period's values: older ones would stretch the y-axis although they are out of view
-          const pts = E.points.filter((x) => within(x[0], win)), best = E.best3.filter((x) => within(x[0], win));
-          return D.base(ctx, {
-            _aria: `e1RM trend for ${ex}`, legend: { show: false }, grid: { left: 8, right: 12, top: 30, bottom: 6, containLabel: true },
-            title: { text: ex + (E.bodyweight ? " (incl. bodyweight)" : "") + " · kg", left: 0, top: 0, textStyle: { fontSize: 12, fontWeight: 600, color: c.ink } },
-            tooltip: { trigger: "item", backgroundColor: c.surface, borderColor: c.axis, textStyle: { color: c.ink, fontSize: 12 },
-              formatter: (q) => q.seriesName === "Session" ? `<b>${D.dateLabel(q.value[0])}</b><br>e1RM ${D.fmt(q.value[1], 1)} kg<br>top set ${q.value[2] === null ? "BW" : D.fmt(q.value[2], 1) + " kg"} × ${q.value[3]}` : `${D.dateLabel(q.value[0])}: best of 3 ${D.fmt(q.value[1], 1)} kg` },
-            xAxis: D.timeAxis(ctx, Object.assign({ min: win.start, max: win.end, splitNumber: 3 }, manyYears ? {
-              minInterval: 360 * 864e5, axisLabel: { color: c.muted, hideOverlap: true, fontSize: 11, formatter: "{yyyy}" } } : {})), yAxis: D.valueAxis(ctx, ""),  // small cell: few date ticks
-            series: [D.line("Best of 3", best, c.s[0], { step: "end" }), D.dots("Session", pts, c.s[0], ctx)],
-          });
-        }, "short"));
+        charts.push(D.chart(cell, (ctx) => e1rmOption(ctx, ex, win, {
+          _aria: `e1RM trend for ${ex}`,
+          xAxis: D.timeAxis(ctx, Object.assign({ min: win.start, max: win.end, splitNumber: 3 }, manyYears ? {  // small cell: few date ticks
+            minInterval: 360 * 864e5, axisLabel: { color: ctx.c.muted, hideOverlap: true, fontSize: 11, formatter: "{yyyy}" } } : {})),
+        }), "short"));
       });
     };
     onFilter(draw);
@@ -266,6 +276,37 @@
         });
       }).el.style.height = "160px";
     }
+  }
+
+  // ---------------------------------------------------------------- 2b e1RM, all years: one wide strip per lift
+  {
+    const p = D.panel(grid, { id: "e1rm-all", title: "Estimated 1RM, all time", full: true,
+      caption: "Every session since the first logged one, whatever the date range: your six most-trained lifts, or the lifts for the muscle selected on the map.",
+      method: "Same numbers as above. All strips share one time axis, so the years line up; each has its own kg scale. Gaps are breaks of more than 6 weeks." });
+    const box = D.el("div");
+    p.body.appendChild(box);
+    const win = { start: D.meta.first_day, end: D.meta.today };
+    const charts = [];
+    onFilter(() => {
+      charts.forEach((c) => { c.inst.dispose(); D.charts.splice(D.charts.indexOf(c), 1); });
+      charts.length = 0; box.innerHTML = "";
+      const list = liftsIn(win);
+      if (!list.length) { D.placeholder(box, "no logged lift hits this muscle"); return; }
+      list.forEach((ex) => {
+        const top = S.e1rm[ex].points.reduce((a, b) => (b[1] > a[1] ? b : a));
+        const ch = D.chart(box, (ctx) => e1rmOption(ctx, ex, win, {
+          _aria: `All-time e1RM for ${ex}, best ${D.fmt(top[1], 1)} kg on ${D.dateLabel(top[0])}`,
+          title: { text: liftTitle(ex), subtext: `best ${D.fmt(top[1], 1)} on ${D.dateLabel(top[0])}`, left: 0, top: 0, itemGap: 3,
+            textStyle: { fontSize: 12, fontWeight: 600, color: ctx.c.ink }, subtextStyle: { fontSize: 11, color: ctx.c.ink2 } },
+          grid: { left: 34, right: 12, top: 42, bottom: 22 },  // fixed, so the strips' years line up
+          xAxis: D.timeAxis(ctx, { min: win.start, max: win.end, minInterval: 360 * 864e5, splitLine: { show: true, lineStyle: { color: ctx.c.grid } },
+            axisLabel: { color: ctx.c.muted, hideOverlap: true, fontSize: 11, formatter: "{yyyy}" } }),
+          yAxis: D.valueAxis(ctx, "", { splitNumber: 3 }),
+        }, { symbolSize: 6, itemStyle: { color: ctx.c.s[0], borderColor: ctx.c.surface, borderWidth: 1 } }));
+        ch.el.style.height = "170px"; ch.inst.resize();
+        charts.push(ch);
+      });
+    });
   }
 
   // ---------------------------------------------------------------- 3 weekly hard sets per muscle
@@ -434,7 +475,7 @@
   }
   D.arrange(root, [
     { id: "g-now", title: "This week", intro: "Which muscles got work, and which lifts are moving.", layout: "hero-row", ids: ["musclemap", "progression"] },
-    { id: "g-trend", title: "Lifts over time", ids: ["e1rm", "weeklysets"] },
+    { id: "g-trend", title: "Lifts over time", ids: ["e1rm", "e1rm-all", "weeklysets"] },
     { id: "g-routine", title: "Routine and balance", ids: ["sessions", "balance"] },
   ], ["prs", "density"]);
 })();
