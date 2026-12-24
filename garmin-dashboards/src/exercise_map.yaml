@@ -64,3 +64,6 @@ exercises:
   Bicycle Crunch:             {pattern: core,            muscles: {abs: 1.0, obliques: 0.5}}
   Leg Raise:                  {pattern: core,            muscles: {abs: 1.0}}
   Calf Raises:                {pattern: isolation,       bodyweight: true, muscles: {calves: 1.0}}
+  # added with the workout app import (2019-2024)
+  Front Squat:                {pattern: squat,           muscles: {quads: 1.0, glutes: 0.5, adductors: 0.5}}
+  Sumo Deadlift:              {pattern: hinge,           muscles: {glutes: 1.0, hamstrings: 1.0, quads: 0.5, adductors: 0.5, lower_back: 0.5, traps: 0.5, forearms: 0.5}}

@@ -83,6 +83,9 @@ To change how weeks are judged, edit the skill, not the code.
   `src/exercise_map.yaml`. Warm-up sets, timed sets and burpees are kept but flagged `skipped` (not counted). The Strength
   page history now starts at the first logged set instead of the first Garmin day. A pre-import copy of `garmin.db` is in
   `../data/backups/`.
+- **Workout app history** (`../workout_app_import.py`, one-off): a workout app's SQLite backup (141 sessions, 2019-01-06 to
+  2024-04-23, with gaps) with `source = 'workout_app'`. Planned sets that were not done are kept but flagged `skipped`.
+  Body weight is taken only when it changed, because the app repeats the last value on every session.
 - **Strength progression** has an extra status, *restart*: the first session after 6+ weeks off, where a trend across the
   break would be meaningless.
 - **Needs attention** (`src/metrics/attention.py`, tested in `tests/test_attention.py`): HRV/sleep/stress metrics
