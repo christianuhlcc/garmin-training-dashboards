@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 from src.adapters import source as src, strava_archive
-from src.metrics import attention, common, cycling as cyc, health as hl, readiness as rd, strength as st, years
+from src.metrics import attention, common, cycling as cyc, health as hl, next_workout, readiness as rd, strength as st, years
 
 # numpy 2 + pandas 2.2 emit this for ordinary Timestamp - Timedelta arithmetic; not actionable here.
 warnings.filterwarnings("ignore", message="The 'generic' unit for NumPy timedelta is deprecated")
@@ -960,6 +960,23 @@ def build_health(cfg: dict, daily: pd.DataFrame, sleep: pd.DataFrame, hrv: pd.Da
 
 # =========================================================================== main
 
+def build_next(cfg: dict, strength: dict, readiness: dict | None, sets: pd.DataFrame, mrows: pd.DataFrame, today: date) -> dict:
+    """{type, status, action, workout} for next.json. Also puts the workout on the readiness plan (Overview card) and drops
+    the plan's progression hint and flags the strength summary (attention.py): the workout already says when to add weight."""
+    nxt = strength.get("next_session")
+    if not nxt:
+        return {"type": None, "status": None, "action": None, "workout": None}
+    # already trained today: today's verdict says nothing about the next session
+    verdict = None if nxt["today_types"] else (readiness or {}).get("verdict")
+    workout = next_workout.build(cfg["strength"].get("plan"), nxt["type"], sets, st.session_types(mrows, st.load_exercise_map()),
+                                 today, verdict)
+    plan = (readiness or {}).get("plan") or rd.plan(nxt, "unknown")
+    if workout:
+        plan["workout"], plan["hint"] = workout, None
+        strength["has_workout"] = True
+    return {"type": nxt["type"], "status": plan["status"], "action": plan["action"], "workout": workout}
+
+
 def main():
     t_start = time.time()
     cfg = src.config()
@@ -989,6 +1006,7 @@ def main():
         if not lifts and (now["sub_sport"] == "strength_training").any():
             lifts = ["strength"]
         R["done"] = rd.today_done(rides, lifts, R["verdict"])
+    next_payload = build_next(cfg, str_summary, health_summary.get("readiness"), prepared_sets, mrows, today)
 
     meta = {"generated_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "data_through": data_through,
             "stale": (today - data_through).days > 3, "today": today, "first_day": first_day,
@@ -1030,6 +1048,10 @@ def main():
     write_payload("health", health_payload)
     write_payload("index", index_payload)
     write_payload("reviews", reviews_payload)
+    # next workout: no page of its own (render_md.write_next makes next.md); the copy in the site is for the iOS app
+    next_text = json.dumps(common.clean({"meta": meta, **next_payload}), separators=(",", ":"), ensure_ascii=False)
+    for d in (BUILD / "data", BUILD / "site"):
+        (d / "next.json").write_text(next_text)
     # no page behind it, so no .js twin for the browser (render_md.write_years turns it into year-<year>.md)
     year_payload = {"meta": meta, "years": years.build(rides=cyc_extra["rides"], today=today, **year_parts)}
     (BUILD / "data" / "years.json").write_text(json.dumps(common.clean(year_payload), separators=(",", ":"), ensure_ascii=False))
