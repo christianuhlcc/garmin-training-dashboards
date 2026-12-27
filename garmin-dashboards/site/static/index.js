@@ -6,6 +6,34 @@
   const X = D.data, root = document.getElementById("content");
   if (X.meta.stale) root.appendChild(D.el("p", { class: "sentence stale" }, `The newest data is from ${D.esc(D.dateLabel(X.meta.data_through))}, more than 3 days old. Check logs/sync.log.`));
 
+  /** Next workout (src/metrics/next_workout.py): full / light switch, one row per exercise, copy button. */
+  function workoutBox(W) {
+    const wrap = D.el("div", { class: "wo" });
+    wrap.innerHTML = `<div class="wo-tools"><div class="seg" role="group" aria-label="Workout version">` +
+      ["full", "light"].map((v) => `<button type="button" data-v="${v}">${v === "full" ? "Full" : "Light"}</button>`).join("") +
+      `</div><button type="button" class="wo-copy">Copy for note</button><span class="wo-msg small" role="status"></span></div><ul class="wo-list"></ul>`;
+    const list = wrap.querySelector(".wo-list"), msg = wrap.querySelector(".wo-msg");
+    let variant = W.variant;
+    const pick = (x) => (variant === "light" ? x.light : x);
+    function draw() {
+      wrap.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === variant)));
+      msg.textContent = "";
+      list.innerHTML = W.exercises.map((x) => `<li><span class="wo-name">${D.esc(x.exercise)}</span><b class="wo-target">${D.esc(pick(x).target)}</b>` +
+        `<span class="wo-why">${x.last ? `Last ${D.esc(x.last.text)} (${D.esc(D.dateLabel(x.last.date))}). ` : ""}` +
+        `${D.esc(variant === "light" ? "Fewer sets, stop 2 reps short of failure." : x.reason)}${x.note ? ` <i>${D.esc(x.note)}</i>` : ""}</span></li>`).join("");
+    }
+    wrap.querySelectorAll("[data-v]").forEach((b) => b.addEventListener("click", () => { variant = b.dataset.v; draw(); }));
+    // no date in the copied text: with a date the note import would count the plan as a finished session
+    wrap.querySelector(".wo-copy").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(W.exercises.map((x) => pick(x).line).join("\n"));
+        msg.textContent = "Copied. Add the date after training.";
+      } catch (e) { msg.textContent = "Copying was blocked by the browser."; }
+    });
+    draw();
+    return wrap;
+  }
+
   // readiness for today (src/metrics/readiness.py): verdict + every factor with its rating, so the "why" is visible
   const RD = X.health && X.health.readiness;
   if (RD) {
@@ -25,6 +53,7 @@
         `<span class="rd-plan-meta">${D.esc(PL.targets)}${PL.since ? " · " + D.esc(PL.since) : ""}</span></div>` +
         `<div class="rd-plan-muscles">${PL.muscles.map((m) => `<span class="rd-muscle">${D.esc(m)}</span>`).join("")}</div>` +
         `<p class="rd-plan-action"><b>${D.esc(PL.action)}</b>${PL.hint ? " " + D.esc(PL.hint) : ""}</p>`;
+      if (PL.workout) box.appendChild(workoutBox(PL.workout));
       sec.appendChild(box);
     }
     const ul = D.el("ul", { class: "rd-factors" });

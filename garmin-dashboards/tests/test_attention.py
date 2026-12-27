@@ -85,3 +85,10 @@ def test_under_range_line_is_dropped_when_volume_line_already_fired():
     assert [i["title"] for i in items] == ["No training rides in the last 7 days"]
     items, _ = attention.cycling_items({"hours7": 1.8, "hours_week_prev4": 1.8, "effort_flag": "under"})
     assert [i["title"] for i in items] == ["Riding load below your recent range for two weeks"]
+
+
+def test_flat_lifts_point_to_the_workout_when_there_is_one():
+    s = {"last_by_type": {}, "flat_lifts": ["Bench Press"], "regressing_lifts": []}
+    assert "adding reps before weight" in attention.strength_items(s, TODAY)[0][0]["detail"]
+    detail = attention.strength_items(s | {"has_workout": True}, TODAY)[0][0]["detail"]
+    assert "workout plan" in detail and "before weight" not in detail

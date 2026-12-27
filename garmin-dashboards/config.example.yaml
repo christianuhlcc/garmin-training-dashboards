@@ -64,6 +64,20 @@ strength:
   garmin_only_sessions: session_level   # decided 2026-11-14: Garmin auto-detected sets are not used for lifts
   garmin_fallback_before: 2026-10-01    # year files only: Garmin sessions without a note count before this date, later ones are "not counted"
 
+  plan:                                 # next workout (metrics/next_workout.py); without it only the split day is shown
+    ladders:                            # available weights: a step in kg (barbell) or a list (dumbbells, per hand)
+      bar: 2.5
+      db: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20]
+    days:                               # reps = [lower, upper]; log_as = name as written in the note; pair = two dumbbells
+      push:
+        - {exercise: Bench Press, log_as: Bench Press, sets: 3, reps: [8, 10], ladder: bar}
+      pull:
+        - {exercise: Pull-up, log_as: Pullups, sets: 3, reps: [6, 10]}
+      shoulders:
+        - {exercise: DB Lateral Raise, log_as: DB Lat Raise, sets: 3, reps: [10, 12], ladder: db, pair: true}
+      legs:                             # hold: reason = never add weight; start = first weight; implements: 1 = barbell sets only
+        - {exercise: Romanian Deadlift, log_as: RDL, sets: 3, reps: [8, 10], ladder: bar, implements: 1, start: 40}
+
 health:
   baseline_days: 60
   short_window_days: 7
