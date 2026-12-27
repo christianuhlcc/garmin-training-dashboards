@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-BREAK_DAYS = 42      # as strength.BREAK_DAYS: longer off = start lighter instead of progressing
+BREAK_DAYS = 28      # longer off = start lighter instead of progressing (shorter than strength.BREAK_DAYS, which is for trends)
 PLATEAU = 3          # sessions in a row at the same weight with the top set at the upper rep limit
 MISS_OK = 1          # this many missing reps over all sets still count as "done" (10/10/10/9 = 4x10)
 DEFAULT_STEP = 2.5   # kg, for exercises without a ladder (added weight on pull-ups)
@@ -59,6 +59,8 @@ def prescribe(ex: dict, hist: list[dict], today) -> dict:
         if hist and hist[-1]["weight"] and ladder:
             return {"weight": available(hist[-1]["weight"] * 0.9, ladder), "reps": [max(lo, hi - 2)] * n, "status": "restart",
                     "reason": f"More than {BREAK_DAYS // 7} weeks off: about 10 % lighter."}
+        if hist and hist[-1]["weight"] is None:
+            return {"weight": None, "reps": [lo] * n, "status": "restart", "reason": f"More than {BREAK_DAYS // 7} weeks off: fewer reps to start."}
         return {"weight": None, "reps": [lo] * n, "status": "start", "reason": "No recent history: pick a weight that leaves 2 reps."}
     last = recent[-1]
     w, reps = last["weight"], last["reps"][:n]
@@ -102,9 +104,9 @@ def note_line(ex: dict, rx: dict) -> str:
     return f"{ex['log_as']} {sets}{kg}"
 
 
-def describe(reps: list[int], weight: float | None, pair: bool) -> str:
-    """Sets and weight as the pages show them: '4×8 · 40 kg', '10/9/8 · 2×8 kg', '6/6/5'."""
-    sets = f"{len(reps)}×{reps[0]}" if len(set(reps)) == 1 else "/".join(map(str, reps))
+def describe(reps: list[int], weight: float | None, pair: bool, reps_max: int | None = None) -> str:
+    """Sets and weight as the pages show them: '4×8 · 40 kg', '4×8–10 · 40 kg', '10/9/8 · 2×8 kg', '6/6/5'."""
+    sets = f"{len(reps)}×{reps[0]}–{reps_max}" if reps_max and reps_max > reps[0] else f"{len(reps)}×{reps[0]}" if len(set(reps)) == 1 else "/".join(map(str, reps))
     return sets if weight is None else f"{sets} · {'2×' if pair else ''}{weight:g} kg"
 
 
@@ -124,7 +126,9 @@ def build(plan: dict, day: str, sets: pd.DataFrame, types: pd.Series, today, ver
         light = lighter(rx, ex, hist)
         pair = bool(ex.get("pair"))
         last = hist[-1] if hist else None
-        rows.append({"exercise": ex["exercise"], "pair": pair, **rx, "target": describe(rx["reps"], rx["weight"], pair),
+        reps_max = ex["reps"][1] if rx["status"] == "up" else None  # new weight: reps are a minimum, more is welcome
+        rows.append({"exercise": ex["exercise"], "pair": pair, **rx, "reps_max": reps_max,
+                     "target": describe(rx["reps"], rx["weight"], pair, reps_max),
                      "note": ex.get("note"), "line": note_line(ex, rx),
                      "light": {**light, "target": describe(light["reps"], light["weight"], pair), "line": note_line(ex, light)},
                      "last": {**last, "date": last["date"].date(), "text": describe(last["reps"], last["weight"], pair)} if last else None})
