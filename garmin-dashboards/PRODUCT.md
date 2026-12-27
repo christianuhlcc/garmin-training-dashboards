@@ -14,7 +14,7 @@ One person: Christian, the athlete whose data this is. Nobody else reads it. He 
 
 ## Product Purpose
 
-A local, static site built daily from his Garmin data and his Apple Notes strength log. Its main job is to help him **understand his own body**: how sleep, stress, recovery and training relate for him specifically. Secondary jobs: show progress over weeks and months (motivation) and support small training decisions (add a ride, hold a weight, take it easy). The Overview page's single job is to **spot problems early**: an HRV drift, a stalled lift, grey-zone creep, an overdue long ride.
+A local, static site built daily from his Garmin data and his Apple Notes strength log. Its main job is to help him **understand his own body**: how sleep, stress, recovery and training relate for him specifically. Secondary jobs: show progress over weeks and months (motivation) and support small training decisions (add a ride, hold a weight, take it easy). The Overview also names the next workout with sets, reps and weights, but its main job is to **spot problems early**: an HRV drift, a stalled lift, grey-zone creep, an overdue long ride.
 
 ## Positioning
 

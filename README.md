@@ -25,7 +25,8 @@ purpose, so an agent can do most of that rebuild.
  Strava archive (zip) ─────────────────────► src/adapters/strava_archive.py ┤
                                                                            ▼
                                              src/metrics/*.py  (TRIMP, CTL/ATL, zones, NP, eFTP, e1RM,
-                                                                sets per muscle, baselines, readiness, alerts)
+                                                                sets per muscle, baselines, readiness, alerts,
+                                                                next workout)
                                                                            │
                                              build_metrics.py ──► build/metrics.duckdb + JSON payloads
                                                                            │
@@ -50,7 +51,8 @@ often off): sync, then re-import the notes, rebuild the metrics and site, and wr
 
 ### The dashboards
 
-- **Overview:** a readiness verdict for today (go / easy / rest, with the reasons), a "needs attention" list
+- **Overview:** a readiness verdict for today (go / easy / rest, with the reasons), the next workout with sets, reps and
+  weights (rule-based, no LLM; needs `strength.plan` in the config), a "needs attention" list
   (HRV drift, a stalled lift, an overdue long ride, …), the last 12 weeks side by side, and a link to the latest
   weekly review.
 - **Cycling:** fitness/fatigue (CTL/ATL from TRIMP, or TSS once FTP is set), intensity distribution, eFTP and power
@@ -100,8 +102,8 @@ These are what make the rest of the code source-agnostic (details in `AGENTS.md`
 
 1. Point `config.yaml → source` at your database and change the SQL in `src/adapters/source.py` so every loader
    returns the canonical columns. Nothing else should touch your raw storage.
-2. Copy `config.example.yaml` to `config.yaml` and set your HRmax, FTP, timezone, split, commute endpoints and
-   segments (`python -m src.segments_suggest` helps pick segment points).
+2. Copy `config.example.yaml` to `config.yaml` and set your HRmax, FTP, timezone, split, workout plan
+   (`strength.plan`, optional), commute endpoints and segments (`python -m src.segments_suggest` helps pick segment points).
 3. Map your exercise names to muscle regions in `src/exercise_map.yaml`. `make review-exercises` lists the
    unmapped ones.
 4. Run the tests and the reconciliation check:

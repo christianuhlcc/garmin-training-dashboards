@@ -260,6 +260,9 @@ Soft and friendly, but quiet: generous rounding and pill shapes, gentle raised-s
 ### Muscle map (signature)
 - A front-and-back SVG body (inlined) whose regions fill from the sequential blue ramp by weekly hard sets, with Ember Orange for over the target band. Regions have a 2px sheet-coloured stroke as the gap between shapes; hover or selection adds an ink stroke. A ranked list beside it mirrors the map (hover or click one, the other highlights).
 
+### Next workout (Overview)
+- Sits inside the "Next up" box of the readiness card, below a hairline. A full / light segmented control and a "Copy for note" button share one wrapping row; the result of copying is stated in words next to it. Then one row per exercise: name on the left, target bold and tabular on the right, and below both a pencil line with last time, the reason and any note. No table, so it fits a phone without sideways scrolling. Sets, weights and texts come from the build (`src/metrics/next_workout.py`), never from the browser.
+
 ### Overview synthesis (signature)
 - The Overview answers in one sentence (19px, 500 weight, max 58ch) that connects body and training, e.g. "HRV is below and resting HR above your usual range during a lighter training week, so training load is unlikely to be the reason." Below it, one link row per area (Body, Strength, Cycling): name and status chip on the left, a 500-weight line saying what is flagged (or that nothing is), and a pencil line with two plain numbers. Only a Body row that is off is tinted; training rows stay untinted with a neutral "Note" chip. Then a margin note naming the time windows and a link to last week's review. Sentence and rows are computed in the build (`src/metrics/attention.py`), never in the browser.
 

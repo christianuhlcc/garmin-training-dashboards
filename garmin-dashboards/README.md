@@ -6,8 +6,8 @@ ECharts is vendored in `site/static/`, and the system font is used.
 
 ## Daily workflow
 
-Nothing to do: `../daily.sh` runs at 08:30 and at every login (launchd). It syncs Garmin, re-imports the note, then
-runs `make all` here. Open **`build/site/index.html`** in a browser (works from `file://`), or:
+Nothing to do: the server syncs Garmin, imports the note and runs `make all` three times a day and after every upload
+(see `../deploy/README.md`). For a local build from the Mac's copy of the database, run `make all` and open **`build/site/index.html`** in a browser (works from `file://`), or:
 
 ```sh
 make all     # metrics + site (about 1 s with a warm cache, a few seconds after config changes)
@@ -33,13 +33,14 @@ src/metrics/*.py          formulas (plan section 7), unit-tested in tests/test_m
 src/exercise_map.yaml     exercise -> muscle regions (1.0 primary, 0.5 secondary)
 src/build_metrics.py      adapters -> metrics -> DuckDB + payloads; per-ride stream metrics cached in build/cache
 src/build_site.py         static pages
+src/render_md.py          text twins (<page>.md), plus next.md and year-<year>.md, which have no page
 site/static/              app.js (shared runtime), <page>.js, style.css, body.svg, echarts.min.js
 DATA_INVENTORY.md / DATA_GAPS.md   what the data contains and what's missing
 ```
 
 ## Weekly AI review
 
-`../weekly_review.py` (run by `daily.sh`) writes one review per completed ISO week, only if none exists yet.
+`../weekly_review.py` (run on the Mac by `../deploy/mac/push.py`) writes one review per completed ISO week, only if none exists yet.
 `src/weekly_brief.py` turns the week into a JSON brief in which every number is precomputed. `claude -p` evaluates it
 with the project skill `../.claude/skills/weekly-training-review/SKILL.md` (rubric, athlete context, writing rules) and
 returns structured output, enforced by a JSON schema. Results go to `garmin.db` → `weekly_reviews` and
@@ -52,6 +53,36 @@ cd .. && garmin-dashboards/.venv/bin/python weekly_review.py --dry-run          
 cd .. && garmin-dashboards/.venv/bin/python weekly_review.py --week 2026-11-05 --force
 ```
 To change how weeks are judged, edit the skill, not the code.
+
+## Next workout
+
+`src/metrics/next_workout.py` turns the last session of each exercise into sets, reps and weights for the next split day.
+It uses rules only, no LLM. Output: the card on the Overview (full / light switch, "Copy for note"), `build/site/next.md`
+(also the MCP page `next`) and `build/site/next.json` (data source for the iOS app). Only the sets at the top weight count.
+
+| Situation | Next time |
+|---|---|
+| All sets at the upper rep limit (1 rep may be missing in total) | Next weight, 2 reps below the limit; 4 below if the step is over 20 % |
+| Top set at the limit for 3 sessions at the same weight | Next weight as well, fewer reps |
+| Otherwise | Same weight, one more rep per set |
+| Pull-ups (bodyweight) | One more rep in total |
+| More than 4 weeks off (`BREAK_DAYS`) | `start` from the config, else about 10 % lighter; pull-ups restart at the lower rep limit |
+| `hold` set | The weight stays until `hold` is removed |
+| Heaviest weight on the ladder | The weight stays |
+
+- After an increase the target is a range (`4×8–10`): the first number is the minimum. The copied line keeps the minimum
+  (`4x8`), because the note import has to read it. It has no date on purpose: a dated entry counts as a finished session.
+- The light version has about 2 fewer sets and never more weight than last time. It is preselected when readiness says *easy*.
+- An exercise planned on several split days (lateral raises) is tracked per day.
+
+The plan lives in `config.yaml` under `strength.plan` (example in `config.example.yaml`). Without it, only the split day is shown.
+
+- `ladders`: the available weights, as a step in kg or a list. Every weight you really use must be on it; otherwise the plan
+  falls back to the next lighter one.
+- `days`: per exercise `exercise` (canonical name), `log_as` (name in the note), `sets`, `reps: [lower, upper]`, `ladder`, and
+  optionally `pair` (two dumbbells), `hold`, `start`, `note` and `implements` (1 = count barbell sets only).
+- `start` applies after every break, so remove it once you lift clearly more. A new exercise also needs an entry in
+  `src/exercise_map.yaml` (see below).
 
 ## Changing things
 
@@ -87,7 +118,8 @@ To change how weeks are judged, edit the skill, not the code.
   2024-04-23, with gaps) with `source = 'workout_app'`. Planned sets that were not done are kept but flagged `skipped`.
   Body weight is taken only when it changed, because the app repeats the last value on every session.
 - **Strength progression** has an extra status, *restart*: the first session after 6+ weeks off, where a trend across the
-  break would be meaningless.
+  break would be meaningless. The next workout already restarts lighter after 4 weeks: replaying the 2026 log day by day
+  showed plans that were too heavy after breaks of three to six weeks.
 - **Needs attention** (`src/metrics/attention.py`, tested in `tests/test_attention.py`): HRV/sleep/stress metrics
   outside the usual range (body signals), and training reminders (a split day missed for 8+ days, lifts flat or
   slipping, no rides or under half the recent volume, a long ride overdue after 21 days). The Overview shows one
