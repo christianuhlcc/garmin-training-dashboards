@@ -17,6 +17,7 @@ from mcp.types import ToolAnnotations
 from pmcp.sources import Source
 
 PAGES = {
+    "next": "Next workout: exercises with sets, reps and weights for the next split day, the reason for each, last time, and a light version.",
     "index": "Overview: readiness today (verdict, factors, next session), what needs attention, weekly summary of the last 12 weeks.",
     "strength": "Strength: progression status per lift (progressing / flat / regressing / rebuilding / restart / new) with the last 4 top sets "
                 "and e1RM, weekly hard sets per muscle, the muscle map, sessions of the last 28 days, personal records.",
@@ -27,12 +28,12 @@ PAGES = {
     "reviews": "Weekly AI reviews of finished weeks: headline, summary, ratings, highlights, concerns, recommendations.",
     "map": "Map: where rides happened (counts by ride type only).",
 }
-Page = Literal["index", "strength", "health", "cycling", "reviews", "map"]
+Page = Literal["next", "index", "strength", "health", "cycling", "reviews", "map"]
 
 INSTRUCTIONS = (
     "logbook: Christian's personal training log (Garmin watch data, a hand-written strength log, weekly reviews). "
     "Before answering anything about his workouts, lifts, sets, cycling, sleep, recovery, readiness, weight or how a week went, "
-    "read the relevant logbook page(s) with logbook_read_page: 'index' for today and the big picture, 'strength' for lifts, "
+    "read the relevant logbook page(s) with logbook_read_page: what to train next, with sets and weights: read 'next' first; 'index' for today and the big picture, 'strength' for lifts, "
     "'health' for recovery and sleep, 'cycling' for rides, 'reviews' for past weeks. For a whole year, a month or any period longer "
     "than the last 4 weeks (year in review, totals, every strength session with its date) use logbook_read_year. Quote numbers from the page; "
     "each page states the date its data runs through."
@@ -77,7 +78,7 @@ def source(config: dict) -> Source:
         def read_page(page: Page) -> str:
             """Read one training logbook page as Markdown: the same numbers and status words as the dashboard.
 
-            page: index (today + overview), strength, health, cycling, reviews or map.
+            page: next (the next workout with sets and weights), index (today + overview), strength, health, cycling, reviews or map.
             """
             return read(page)
 

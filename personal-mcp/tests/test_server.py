@@ -26,6 +26,7 @@ def server(tmp_path_factory):
     site = tmp / "site"
     site.mkdir()
     (site / "strength.md").write_text("# Strength\n\n- Data through: 2026-11-29\n\n| Exercise | Status |\n|---|---|\n| Back Squat | Rebuilding |\n")
+    (site / "next.md").write_text("# Next workout: Push\n\n- Data through: 2026-11-29\n\n| Bench Press | 3×8 · 40 kg |\n")
     for y in (2024, 2025):
         (site / f"year-{y}.md").write_text(f"# Year {y}\n\n- Data through: 2025-12-24\n\n| {y}-01-03 | notebook | push |\n")
     (site / "year-draft.md").write_text("not a year")
@@ -151,7 +152,10 @@ async def test_full_flow_tool_call_and_refresh(server):
                 assert "logbook_read_year" in init.instructions
                 res = await session.call_tool("logbook_read_page", {"page": "strength"})
                 assert "Rebuilding" in res.content[0].text
+                nxt = await session.call_tool("logbook_read_page", {"page": "next"})
+                assert not nxt.is_error and "3×8 · 40 kg" in nxt.content[0].text and "'next'" in init.instructions
                 listed = await session.call_tool("logbook_list_pages", {})
+                assert "- next: Next workout" in listed.content[0].text
                 assert "strength:" in listed.content[0].text and "2026-11-29" in listed.content[0].text
                 bad = await session.call_tool("logbook_read_page", {"page": "../../etc/passwd"})
                 assert bad.is_error
