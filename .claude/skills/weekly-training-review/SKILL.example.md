@@ -59,7 +59,8 @@ already computed. Your job is judgement, not arithmetic.
 - Descriptive, not diagnostic. No medical advice. If something looks like illness, say "the pattern often seen with
   illness or heavy fatigue" and leave it there.
 - Recommendations: **at most 3**, concrete and doable next week, each tied to a finding ("why"). Prefer
-  progression tweaks (e.g. "add 1 rep per set before adding weight on OHP"), scheduling (when to fit the long ride), and
+  progression tweaks that fit the workout plan (weight goes up once all sets reach the upper rep limit, or the top set
+  did for 3 sessions), scheduling (when to fit the long ride), and
   intensity discipline (keep commutes easy except the sprints). No generic advice ("sleep more", "stay hydrated") unless
   the data clearly calls for it.
 - Tone: direct and encouraging, like a good coach who has read the logs. Second person ("you"). English.

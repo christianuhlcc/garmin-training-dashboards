@@ -254,6 +254,16 @@ table.data td.wrap { white-space: normal; min-width: 150px; }
 .rd-plan-muscles { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 6px; }
 .rd-muscle { font-size: 12.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); font-variant-numeric: tabular-nums; }
 .rd-plan-action { margin: 0; font-size: 14px; max-width: 75ch; text-wrap: pretty; }
+.wo { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+.wo-tools { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+.wo-copy { font: inherit; font-size: 13px; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+.wo-copy:hover { background: color-mix(in srgb, var(--ink) 6%, var(--surface)); }
+.wo-msg { color: var(--ink-2); }
+.wo-list { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 9px; }
+.wo-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; font-size: 14.5px; }
+.wo-name { overflow-wrap: anywhere; }
+.wo-target { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wo-why { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink-2); }
 .rd-factors { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .rd-row { display: grid; grid-template-columns: 82px 110px 96px minmax(0, 1fr) auto; column-gap: 12px; align-items: baseline; font-size: 13.5px; }
 .rd-row .chip { justify-self: start; }

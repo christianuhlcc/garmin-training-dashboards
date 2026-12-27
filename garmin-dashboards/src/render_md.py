@@ -89,6 +89,14 @@ def fmt_set(r: dict) -> str:
     return f"{'2×' if r.get('implements') == 2 else ''}{fmt(w, 1 if w % 1 else 0)}×{r['reps']}"
 
 
+def workout_table(w: dict) -> str:
+    """The next workout (metrics/next_workout.build), full and light version side by side."""
+    rows = [[x["exercise"], x["target"], f"{x['last']['text']} ({x['last']['date']})" if x.get("last") else None,
+             x["reason"], x.get("note"), x["light"]["target"]] for x in w["exercises"]]
+    return (f"Suggested: **{w['variant']} version**. Weights are per dumbbell (2× = a pair); last time = sets at the top weight.\n\n"
+            + table(["Exercise", "Target", "Last time", "Why", "Note", "Light version"], rows))
+
+
 def readiness(rd: dict | None) -> str:
     if not rd:
         return "_no readiness data_\n"
@@ -106,6 +114,8 @@ def readiness(rd: dict | None) -> str:
                    + (f" {p['hint']}" if p.get("hint") else "") + "\n")
         if p.get("muscles"):
             out.append(f"\nTarget muscles: {', '.join(p['muscles'])}\n")
+        if p.get("workout"):
+            out.append("\n" + workout_table(p["workout"]))
     if rd.get("need_why"):
         out.append(f"\nLast night's sleep need (Garmin): {rd['need_why']}\n")
     return "".join(out)
@@ -456,6 +466,33 @@ def write_all(pages: dict) -> list[str]:
     return done
 
 
+def render_next(d: dict) -> str:
+    m, w = d.get("meta") or {}, d.get("workout")
+    stale = " **(stale: data is older than expected)**" if m.get("stale") else ""
+    out = [f"# Next workout: {(d.get('type') or 'none').capitalize()}\n\n_What do I train next, with which sets and weights?_\n\n"
+           f"- Data through: {m.get('data_through', '–')}{stale} · generated {m.get('generated_at', '–')} · today {m.get('today', '–')}\n"
+           "- Rule-based (double progression) from the last sessions in the strength log\n\n"]
+    if d.get("action"):
+        out.append(f"{d['action']}\n\n")
+    if not w:
+        return "".join(out) + "_No exercises planned for this day (`strength.plan` in config.yaml)._\n"
+    out.append(workout_table(w))
+    for title, lines in (("Full", [x["line"] for x in w["exercises"]]), ("Light", [x["light"]["line"] for x in w["exercises"]])):
+        out.append(f"\n## {title} version, in the notation of the training note\n\n```\n" + "\n".join(lines) + "\n```\n")
+    return "".join(out)
+
+
+def write_next() -> bool:
+    """Write build/site/next.md from build/data/next.json (no page behind it)."""
+    src = DATA / "next.json"
+    if not src.exists():
+        print("[md] skipping next: no payload (run make metrics)", file=sys.stderr)
+        return False
+    (OUT / "next.md").write_text(render_next(json.loads(src.read_text())))
+    print("[md] next.md", file=sys.stderr)
+    return True
+
+
 def write_years() -> list[str]:
     """Write build/site/year-<year>.md for every year in build/data/years.json; returns the years written."""
     src = DATA / "years.json"
@@ -473,4 +510,5 @@ def write_years() -> list[str]:
 if __name__ == "__main__":
     from src.build_site import PAGES
     write_all(PAGES)
+    write_next()
     write_years()
