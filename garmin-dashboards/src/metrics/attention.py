@@ -110,7 +110,8 @@ def strength_items(s: dict, today: date) -> tuple[list[dict], list[str]]:
     if stuck:
         items.append({"tone": "note", "kind": "rhythm", "area": "strength", "href": "strength.html#progression",
                       "title": f"{len(stuck)} lift{'s' if len(stuck) > 1 else ''} flat for 3 sessions",
-                      "detail": ", ".join(stuck[:4]) + (" …" if len(stuck) > 4 else "") + " · consider adding reps before weight"})
+                      "detail": ", ".join(stuck[:4]) + (" …" if len(stuck) > 4 else "")
+                      + (" · the workout plan sets when to add weight" if s.get("has_workout") else " · consider adding reps before weight")})
     if not stuck and not down:
         ok.append("lift progression")
     return items, ok
