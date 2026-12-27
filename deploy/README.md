@@ -86,8 +86,10 @@ sudo systemctl start garmin-sync                   # run now (on the instance)
 garmin-dashboards/.venv/bin/python deploy/mac/push.py --no-review   # pull the server DB to the Mac + push the note
 ```
 
-New year: the note becomes "Workout 2027" → change `NOTE_TITLE` in `server/setup.sh` and `mac/push.py`, the upload
-name `workout_2026.txt` in `server/logbook.nginx.conf`, `server/run.sh`, `mac/push.py`, and the Shortcut.
+New year: nothing urgent. Keep writing in "Workout 2026": when the note runs past New Year, the importer dates the newest
+entries in the following year (`parse_note`, `tests/test_note_new_year.py`). To start a fresh note "Workout 2027" anyway,
+change `NOTE_TITLE` in `server/setup.sh` and `mac/push.py`, the upload name `workout_2026.txt` in
+`server/logbook.nginx.conf`, `server/run.sh`, `mac/push.py`, and the Shortcut.
 
 ## iPhone Shortcut "Logbook sync"
 

@@ -293,7 +293,7 @@ def is_exercise_line(line: str) -> bool:
     return bool(re.search(r"\d", line)) or bool(re.search(r"\s-\s*0?\s*$", line + " "))
 
 
-def parse_note(text: str, year: int) -> list[dict]:
+def parse_note(text: str, year: int, today: date | None = None) -> list[dict]:
     """Split a note into sessions. Dates are D.M without a year; the log runs newest → oldest."""
     sessions, cur = [], None
     for raw in clean_text(text).split("\n"):
@@ -318,6 +318,14 @@ def parse_note(text: str, year: int) -> list[dict]:
             cur["exercises"].append(ex)
         else:
             cur["comments"].append(line)
+
+    # The note's title names one year, but the note may run past New Year ("Workout 2026" with a 2.1 on top): then the
+    # newest entries belong to the next year. Without this the whole log would move one year back.
+    dated = [d for d in (_safe_date(year, s["month"], s["day"]) for s in sessions) if d]
+    if any(b > a + timedelta(days=60) for a, b in zip(dated, dated[1:])):
+        first = _safe_date(year + 1, dated[0].month, dated[0].day)
+        if first and first <= (today or date.today()) + timedelta(days=1):
+            year += 1
 
     # Assign years and fix obvious month typos using the newest→oldest ordering.
     prev = None
