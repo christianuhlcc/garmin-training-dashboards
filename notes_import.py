@@ -136,6 +136,10 @@ TOKEN_RE = re.compile(rf"""
 def canonical_exercise(name: str, implements: int | None, weight: float | None) -> str:
     n = " " + re.sub(r"[^a-zäöüß]+", " ", name.lower()) + " "
     has = lambda *words: all(w in n for w in words)  # noqa: E731
+    if has("cable"):  # stack weights don't compare with barbells or dumbbells: lifts of their own
+        for word, canon in (("fly", "Cable Fly"), ("row", "Cable Row"), ("curl", "Cable Curl")):
+            if has(word):
+                return canon
     if has("pullover"):
         return "DB Pullover"
     if has("pull") or has("klimmz"):

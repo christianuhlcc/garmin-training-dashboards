@@ -67,3 +67,9 @@ exercises:
   # added with the workout app import (2019-2024)
   Front Squat:                {pattern: squat,           muscles: {quads: 1.0, glutes: 0.5, adductors: 0.5}}
   Sumo Deadlift:              {pattern: hinge,           muscles: {glutes: 1.0, hamstrings: 1.0, quads: 0.5, adductors: 0.5, lower_back: 0.5, traps: 0.5, forearms: 0.5}}
+  # cable machine (stack weight, not comparable with the free-weight lifts)
+  Cable Fly:                  {pattern: horizontal_push, muscles: {chest: 1.0, front_delts: 0.5}}
+  Cable Row:                  {pattern: horizontal_pull, muscles: {upper_back: 1.0, lats: 0.5, rear_delts: 0.5, biceps: 0.5}}
+  Cable Curl:                 {pattern: isolation,       muscles: {biceps: 1.0, forearms: 0.5}}
+  Triceps Pushdown:           {pattern: isolation,       muscles: {triceps: 1.0}}
+  Triceps Kickback:           {pattern: isolation,       muscles: {triceps: 1.0}}
