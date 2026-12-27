@@ -118,6 +118,20 @@ def test_texts_for_the_pages():
     assert nw.describe([6, 6, 5], None, False) == "6/6/5"
 
 
+def test_new_weight_shows_a_rep_range_but_the_note_line_stays_parseable():
+    press, raises = nw.build(PLAN, "shoulders", SETS, TYPES, "2026-12-27")["exercises"]
+    assert press["target"] == "4×8–10 · 27.5 kg" and press["reps_max"] == 10 and press["line"] == "OHP 4x8 27,5kg"
+    assert raises["target"] == "4×10–12 · 2×5 kg" and raises["light"]["target"] == "2×10 · 2×4 kg"
+
+
+def test_four_weeks_off_starts_lighter():
+    h = H((50, [10] * 4), start="2026-11-01")
+    assert rx(BAR, h, "2026-11-29")[2] == "up"                                         # 28 days: carry on
+    assert rx(BAR, h, "2026-11-30") == (45, [8] * 4, "restart")
+    pull = nw.prescribe({"exercise": "Pull-up", "sets": 3, "reps": [6, 10]}, H((None, [7, 7, 6]), start="2026-11-01"), "2026-11-30")
+    assert pull["reps"] == [6] * 3 and pull["status"] == "restart" and "weight" not in pull["reason"]
+
+
 def test_pullups_with_added_weight_need_no_ladder():
     plan = {"ladders": {}, "days": {"pull": [{"exercise": "Pull-up", "log_as": "Pullups", "sets": 3, "reps": [6, 10]}]}}
     for w, reps, line in [(5, 10, "Pullups 3x6 7,5kg"), (5, 7, "Pullups 3x8 5kg"), (0, 7, "Pullups 8/7/7")]:
