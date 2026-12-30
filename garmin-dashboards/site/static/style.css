@@ -253,6 +253,7 @@ table.data td.wrap { white-space: normal; min-width: 150px; }
 .rd-plan-meta { color: var(--ink-2); font-size: 13.5px; }
 .rd-plan-muscles { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 6px; }
 .rd-muscle { font-size: 12.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.rd-hold { border-color: var(--warning); }
 .rd-plan-action { margin: 0; font-size: 14px; max-width: 75ch; text-wrap: pretty; }
 .wo { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
 .wo-tools { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }

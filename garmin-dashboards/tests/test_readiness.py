@@ -140,6 +140,17 @@ def test_next_session_rotates_through_legs():
     assert st.next_session(split4, after_legs, mr, EMAP, prog, "2026-11-30")["type"] == "push"
 
 
+def test_target_muscles_follow_the_planned_exercises():
+    emap = {"regions": EMAP["regions"] | {"lower_back": {"label": "Lower back", "group": "legs"}}, "exercises": EMAP["exercises"]}
+    logged, mr = _logged([("2026-11-27", "shoulders")]), _mr([("2026-11-21", "Back Squat")])
+    args = (SPLIT + ["legs"], logged, mr, emap, [], "2026-11-28")
+    assert {m["key"] for m in st.next_session(*args)["muscles"]} == {"quads", "lower_back"}       # no plan: the whole group
+    n = st.next_session(*args, {"days": {"legs": [{"exercise": "Back Squat", "hold": "some reason"}]}})
+    assert [m["key"] for m in n["muscles"]] == ["quads"] and n["holds"] == ["some reason"]
+    p = rd.plan(n, "go")
+    assert p["holds"] == ["some reason: hold weight"] and p["muscles"] == ["quads 7 d ✓"]
+
+
 def test_plan_actions():
     base = {"type": "push", "last_of_type": None, "days_since_type": 5, "today_types": [], "hints": [{"exercise": "Bench Press", "status": "flat"}],
             "muscles": [{"key": "chest", "label": "Chest", "last": None, "days": 5, "status": "recovered"}]}

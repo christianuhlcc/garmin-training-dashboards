@@ -195,11 +195,13 @@ def primary_group(exercise: str, emap: dict) -> str | None:
     return emap["regions"][max(muscles, key=muscles.get)]["group"]
 
 
-def next_session(split: list[str], logged: pd.DataFrame, mr: pd.DataFrame, emap: dict, prog: list[dict], today) -> dict | None:
+def next_session(split: list[str], logged: pd.DataFrame, mr: pd.DataFrame, emap: dict, prog: list[dict], today,
+                 plan: dict | None = None) -> dict | None:
     """What to train next and whether its target muscles are recovered.
 
     logged: one row per logged session (date, type). Next = the split type after the most recent split session
-    (legs / core sessions sit outside the rotation and don't move it). Target muscles = regions of that group;
+    (legs / core sessions sit outside the rotation and don't move it). Target muscles = the ones the day's planned exercises
+    (plan = config strength.plan) work primarily, without a plan all regions of that group;
     recovery counts only *primary* work (muscle weight 1.0), so e.g. pullovers don't mark chest as trained."""
     if not split:
         return None
@@ -209,9 +211,12 @@ def next_session(split: list[str], logged: pd.DataFrame, mr: pd.DataFrame, emap:
     last_of = rot[rot["type"] == nxt]["date"].max() if (rot["type"] == nxt).any() else None
     today_types = sorted(set(logged[logged["date"] == t]["type"]))
     primary = mr[mr["w"] >= 1.0]
+    planned = ((plan or {}).get("days") or {}).get(nxt) or []
+    targets = {m for e in planned for m, w in ((emap["exercises"].get(e["exercise"]) or {}).get("muscles") or {}).items() if w >= 1.0} \
+        or {m for m, r in emap["regions"].items() if r["group"] == nxt}
     muscles = []
     for m, r in emap["regions"].items():
-        if r["group"] != nxt:
+        if m not in targets:
             continue
         d = primary[primary["muscle"] == m]["date"].max()
         days = None if pd.isna(d) else int((t - d).days)
@@ -221,4 +226,5 @@ def next_session(split: list[str], logged: pd.DataFrame, mr: pd.DataFrame, emap:
              if p["status"] in ("flat", "regressing") and primary_group(p["exercise"], emap) == nxt]
     return {"type": nxt, "last_of_type": None if last_of is None or pd.isna(last_of) else last_of.date(),
             "days_since_type": None if last_of is None or pd.isna(last_of) else int((t - last_of).days),
-            "today_types": today_types, "muscles": muscles, "hints": hints}
+            "today_types": today_types, "muscles": muscles, "hints": hints,
+            "holds": list(dict.fromkeys(e["hold"] for e in planned if e.get("hold")))}

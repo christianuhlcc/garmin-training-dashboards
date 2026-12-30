@@ -113,7 +113,7 @@ def readiness(rd: dict | None) -> str:
         out.append(f"\n**Next session: {p.get('title')}** ({p.get('targets')}; {p.get('since')}). {p.get('action')}"
                    + (f" {p['hint']}" if p.get("hint") else "") + "\n")
         if p.get("muscles"):
-            out.append(f"\nTarget muscles: {', '.join(p['muscles'])}\n")
+            out.append(f"\nTarget muscles: {', '.join(p['muscles'] + (p.get('holds') or []))}\n")
         if p.get("workout"):
             out.append("\n" + workout_table(p["workout"]))
     if rd.get("need_why"):
