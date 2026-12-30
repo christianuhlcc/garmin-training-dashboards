@@ -98,10 +98,17 @@ def test_lateral_raises_are_tracked_per_split_day():
     assert [x["line"] for x in pu] == ["Bench Press 10/10/9/9 50kg", "DB Lat Raise 3x11 2x4kg"]
 
 
+def test_only_the_planned_day_counts_even_if_the_other_day_dropped_the_exercise():
+    plan = {**PLAN, "days": {"push": PLAN["days"]["push"]}}
+    s = pd.concat([SETS, _frame([(3, "2026-12-26", "DB Lateral Raise", 6, 2, [12] * 4)])])
+    t = pd.Series({1: "shoulders", 2: "push", 3: "shoulders"})
+    assert nw.build(plan, "push", s, t, "2026-12-27")["exercises"][1]["line"] == "DB Lat Raise 3x11 2x4kg"
+
+
 def test_barbell_and_dumbbell_rdl_do_not_mix():
     s = _frame([(1, "2026-12-14", "Romanian Deadlift", 10, 2, [10] * 3)])
     ex = {"exercise": "Romanian Deadlift", "implements": 1}
-    assert nw.history(s, ex, "legs", pd.Series({1: "legs"}), set()) == []
+    assert nw.history(s, ex, "legs", pd.Series({1: "legs"})) == []
 
 
 def test_easy_day_shows_light_variant_without_more_weight():
