@@ -50,6 +50,12 @@ PY
   fi
 fi
 
+# Illness notes ("Krank <year>", one file per year): the last upload wins.
+for f in "$WORK"/krank_20[0-9][0-9].txt; do
+  [ -e "$f" ] || continue
+  if [ -s "$f" ]; then mv -f "$f" notes/; else echo "illness: ignoring empty upload"; rm -f "$f"; fi
+done
+
 # 3. Garmin sync (no Apple Notes on Linux: --skip-notes, else every run counts as failed and the window never advances)
 ./sync.sh --skip-notes
 sync_status=$?
@@ -59,6 +65,11 @@ sync_status=$?
 if [ -f "notes/$note_slug.txt" ]; then
   .venv/bin/python notes_import.py --file "notes/$note_slug.txt" --title "$NOTE_TITLE" || sync_status=1
 fi
+
+for f in notes/krank_20[0-9][0-9].txt; do
+  [ -e "$f" ] || continue
+  y=$(basename "$f" .txt); .venv/bin/python illness_import.py --file "$f" --title "Krank ${y#krank_}" || sync_status=1
+done
 
 # 5. Weekly review generated on the Mac (weekly_review.py runs only there).
 if [ -f "$WORK/review.json" ]; then

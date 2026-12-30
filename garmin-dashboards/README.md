@@ -87,6 +87,12 @@ The plan lives in `config.yaml` under `strength.plan` (example in `config.exampl
 - `start` applies after every break, so remove it once you lift clearly more. A new exercise also needs an entry in
   `src/exercise_map.yaml` (see below).
 
+## Illness shading
+
+Days from the notes "Krank <year>" (`../illness_import.py`, table `illnesses`) go into every payload as `meta.illnesses`.
+`shadeIllness` in `site/static/app.js` draws them behind every chart with a time axis, so new charts get it for free. The kind
+is written into the band if it fits and always shown in day tooltips. No metric uses the data.
+
 ## Changing things
 
 - **Heart-rate zones:** set `cycling.zones_hr.z1_upper_bpm` / `z2_upper_bpm` in `config.yaml`. They default to

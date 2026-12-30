@@ -6,7 +6,7 @@ serves the static site and accepts the uploads; a oneshot systemd job does the w
 
 ```
 iPhone Shortcut ──PUT workout_2026.txt──┐
-"Sync now" button ──PUT sync────────────┤   nginx (shopmate's, TLS + basic auth, PUT only to 3 fixed names)
+"Sync now" button ──PUT sync────────────┤   nginx (shopmate's, TLS + basic auth, PUT only to fixed names)
 Mac push.py ──PUT review.json + note────┘     │ writes /srv/garmin/upload/inbox/
                                               ▼
                        garmin-inbox.path ──► garmin-sync.service ◄── garmin-sync.timer (07:30, 13:30, 20:30)
@@ -91,6 +91,8 @@ entries in the following year (`parse_note`, `tests/test_note_new_year.py`). To 
 change `NOTE_TITLE` in `server/setup.sh` and `mac/push.py`, the upload name `workout_2026.txt` in
 `server/logbook.nginx.conf`, `server/run.sh`, `mac/push.py`, and the Shortcut.
 
+The illness notes need nothing at New Year: a new note "Krank 2027" is picked up by its title.
+
 ## iPhone Shortcut "Logbook sync"
 
 Shortcuts app → **+** → name it *Logbook sync*:
@@ -104,6 +106,9 @@ Shortcuts app → **+** → name it *Logbook sync*:
      (on the Mac: `printf 'logbook:%s' "$(security find-generic-password -s logbook -a logbook -w)" | base64`)
    - Request Body **File** → *Text* (from step 2)
 4. **Show Notification** "Logbook: note sent, sync running" (optional: **Open URLs** `https://logbook.uhl-steine-scherben.org`).
+
+For the illness note, repeat steps 1–3 before step 4 with the note `Krank 2026` and the URL ending in `/inbox/krank_2026.txt`
+(change both each year). Without this the Mac sends the note once a day. The last upload wins.
 
 Run it from the Home Screen (Share → Add to Home Screen), Siri, or automatically: Shortcuts → Automation → **+** →
 Time of Day (e.g. 21:00, daily) → *Run Immediately* → Logbook sync. If it fails while the phone is locked, use a

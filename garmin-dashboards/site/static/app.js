@@ -112,6 +112,10 @@
       fresh.innerHTML = D.esc([updated, through].filter(Boolean).join(" · ")) +
         (D.meta.stale ? ' · <span class="stale">older than 3 days</span>' : "");
     }
+    if ((D.meta.illnesses || []).length && !["map", "reviews"].includes(page)) {
+      const q = document.querySelector(".question");
+      if (q) q.insertAdjacentElement("afterend", D.el("p", { class: "small ill-note" }, '<span class="key" style="background:var(--ill)"></span> shaded in the charts: days you were ill'));
+    }
     // "Sync now": only on the hosted site (https). PUT /inbox/sync makes the server sync Garmin + rebuild
     // (deploy/server/logbook.nginx.conf); the browser reuses the site's basic-auth credentials.
     const syncBtn = document.getElementById("sync-btn");
@@ -324,6 +328,7 @@
           if (s.type !== "bar" || !Array.isArray(s.data)) return;
           s.data = s.data.filter((d) => { const x = Array.isArray(d) ? d[0] : d && d.value ? d.value[0] : null; return !x || x >= xmin; });
         });
+        shadeIllness(opt, el.clientWidth);
         fitLegend(opt, el.clientWidth);
         inst.setOption(opt, true);
       },
@@ -364,13 +369,42 @@
     }
   }
 
+  const illnessOn = (day) => (D.meta.illnesses || []).filter((i) => i.start <= day && day <= (i.end || D.meta.today));
+
+  /** Shade the days logged as ill (note "Krank <year>") in every chart with a date axis, both days included. */
+  function shadeIllness(opt, width) {
+    const ill = D.meta.illnesses || [], xs = [].concat(opt.xAxis || []), ys = [].concat(opt.yAxis || []);
+    if (!ill.length || !Array.isArray(opt.series)) return;
+    if (opt.legend && opt.legend.show !== false && !opt.legend.data) opt.legend.data = opt.series.map((s) => s.name).filter((n) => n && !String(n).startsWith("_"));
+    xs.forEach((x, xi) => {
+      if (x.type !== "time") return;
+      const iso = (v, or) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : or);
+      const lo = iso(x.min, D.meta.first_day), hi = iso(x.max, D.addDays(D.meta.today, 1));
+      const px = Math.max(width - 60, 0) / Math.max((Date.parse(hi) - Date.parse(lo)) / 864e5, 1);  // pixels per day, roughly
+      const data = ill.map((i) => ({ i, a: i.start < lo ? lo : i.start, b: D.addDays(i.end || D.meta.today, 1) }))
+        .map((r) => Object.assign(r, { b: r.b > hi ? hi : r.b })).filter((r) => r.a < r.b)
+        .map(({ i, a, b }) => {
+          const fits = xs.length === 1 && (Date.parse(b) - Date.parse(a)) / 864e5 * px > i.kind.length * 6 + 8;
+          return [{ xAxis: a, label: { show: fits, formatter: () => i.kind, position: "insideTop", color: css("--ink-2"), fontSize: 10 } }, { xAxis: b }];
+        });
+      if (!data.length) return;
+      const yi = Math.max(0, ys.findIndex((y) => (y.gridIndex || 0) === (x.gridIndex || 0)));
+      opt.series.push({ type: "line", name: "_ill" + xi, data: [], xAxisIndex: xi, yAxisIndex: yi, silent: true, z: 0, tooltip: { show: false },
+        markArea: { silent: true, z: 0, itemStyle: { color: css("--ill") }, data } });
+    });
+  }
+
   D.tooltipFormatter = (fmtVal) => (params) => {
     const ps = (Array.isArray(params) ? params : [params]).filter((p) => !String(p.seriesName).startsWith("_"));
     if (!ps.length) return "";
     const x = ps[0].axisValue ?? ps[0].value?.[0];
     let head = typeof x === "number" ? new Date(x).toISOString().slice(0, 10) : x;
-    if (/^\d{4}-\d{2}-\d{2}/.test(head)) head = D.dateLabel(head.slice(0, 10));
-    let h = `<b>${D.esc(head)}</b>`;
+    let ill = "";
+    if (/^\d{4}-\d{2}-\d{2}/.test(head)) {
+      ill = illnessOn(head.slice(0, 10)).map((i) => " · " + i.kind).join("");
+      head = D.dateLabel(head.slice(0, 10));
+    }
+    let h = `<b>${D.esc(head)}</b>${D.esc(ill)}`;
     for (const p of ps) {
       const v = Array.isArray(p.value) ? p.value[1] : p.value;
       if (v === null || v === undefined || v === "-") continue;
