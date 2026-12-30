@@ -136,12 +136,20 @@ TOKEN_RE = re.compile(rf"""
 def canonical_exercise(name: str, implements: int | None, weight: float | None) -> str:
     n = " " + re.sub(r"[^a-zäöüß]+", " ", name.lower()) + " "
     has = lambda *words: all(w in n for w in words)  # noqa: E731
-    if has("cable"):  # stack weights don't compare with barbells or dumbbells: lifts of their own
+    if has("cable") or has("kabel"):  # stack weights don't compare with barbells or dumbbells: lifts of their own
+        if has("overhead", "tricep"):
+            return "Cable Overhead Triceps Extension"
+        if has("lateral") or has(" lat ", "raise"):
+            return "Cable Lateral Raise"
         for word, canon in (("fly", "Cable Fly"), ("row", "Cable Row"), ("curl", "Cable Curl")):
             if has(word):
                 return canon
     if has("pullover"):
         return "DB Pullover"
+    if has("face", "pull"):  # before the pull-up rule: "pull" alone would log these as weighted pull-ups
+        return "Face Pull"
+    if has("pulldown") or has("pull down"):
+        return "Straight-Arm Pulldown" if has("straight") else "Lat Pulldown"
     if has("pull") or has("klimmz"):
         return "Pull-up"
     if has(" rdl "):
