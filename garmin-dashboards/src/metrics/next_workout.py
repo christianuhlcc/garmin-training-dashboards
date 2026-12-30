@@ -29,15 +29,14 @@ def available(w: float, ladder) -> float:
     return int(w / ladder + 1e-9) * float(ladder)
 
 
-def history(sets: pd.DataFrame, ex: dict, day: str, types: pd.Series, shared: set) -> list[dict]:
+def history(sets: pd.DataFrame, ex: dict, day: str, types: pd.Series) -> list[dict]:
     """Sessions with this exercise, oldest first: [{date, weight, reps: [...]}], only the sets at the top weight.
-    An exercise planned on several split days (lateral raises) is tracked per day: it is weaker late in a push day."""
+    Only sessions of the same split day count, if there are any: lateral raises are weaker late in a push day."""
     s = sets[sets["exercise"] == ex["exercise"]]
     if ex.get("implements"):  # barbell vs dumbbell version logged under one name (RDL)
         s = s[s["implements"] == ex["implements"]]
-    if ex["exercise"] in shared:
-        same = s[s["session"].map(types) == day]
-        s = same if len(same) else s
+    same = s[s["session"].map(types) == day]
+    s = same if len(same) else s
     out = []
     for _, g in s.groupby("session"):
         w = g["weight_kg"].replace(0, float("nan")).max()  # NaN for bodyweight
@@ -114,14 +113,10 @@ def build(plan: dict, day: str, sets: pd.DataFrame, types: pd.Series, today, ver
     """The workout for split day `day`. plan = config strength.plan; types = session -> split day (strength.session_types)."""
     if not plan or not plan.get("days", {}).get(day):
         return None
-    seen, shared = set(), set()
-    for exs in plan["days"].values():
-        for e in exs:
-            (shared if e["exercise"] in seen else seen).add(e["exercise"])
     rows = []
     for e in plan["days"][day]:
         ex = {**e, "ladder": plan["ladders"][e["ladder"]] if e.get("ladder") else DEFAULT_STEP}
-        hist = history(sets, ex, day, types, shared)
+        hist = history(sets, ex, day, types)
         rx = prescribe(ex, hist, today)
         light = lighter(rx, ex, hist)
         pair = bool(ex.get("pair"))
