@@ -67,6 +67,12 @@ def header(page: str, title: str, question: str, meta: dict | None, window: str)
             f"- Window: {window}\n\n")
 
 
+def illness_lines(meta: dict | None, first: str = "", last: str = "9999") -> str:
+    """The illness log as a list, newest first, for entries that overlap first..last."""
+    return "".join(f"- {i['start']} – {i['end'] or 'now'}: {i['kind']}" + (f" ({i['note']})" if i.get("note") else "") + "\n"
+                   for i in reversed((meta or {}).get("illnesses") or []) if i["start"] <= last and (i["end"] or "9999") >= first)
+
+
 def last_points(series, n: int = DAYS) -> dict:
     """[[date, value], ...] -> {date: value} for the last n points."""
     return {d: v for d, v, *_ in (series or [])[-n:]}
@@ -250,6 +256,8 @@ def render_health(d: dict, title: str, question: str) -> str:
     strain = (d.get("strain") or {}).get("days") or []
     out.append(f"\n## Strain pattern days\n\nDays with resting HR up, HRV down and respiration up together: "
                f"{', '.join(strain[-5:]) if strain else 'none'}" + (f" ({len(strain)} in total)" if strain else "") + "\n")
+    out.append("\n## Illness\n\nFrom the note \"Krank <year>\"; shaded in the charts, no effect on any number.\n\n"
+               + (illness_lines(d.get("meta")) or "none logged\n"))
     wkd = d.get("weekday") or {}
     if wkd.get("labels"):
         out.append("\n## By weekday\n\n" + table(["Weekday", "Stress", "Sleep h", "HRV ms"],
@@ -403,6 +411,8 @@ def render_year(y: dict, meta: dict, max_exercises: int | None = None) -> str:
            f"- Data through: {meta.get('data_through', '–')}{stale} · generated {meta.get('generated_at', '–')}{until}\n"
            f"- Source rule for strength: notebook first; Garmin only without a note and before {y['cutoff']}\n"
            "- – = not recorded (not zero). Garmin sessions have duration and heart rate only, no sets or weights\n\n"]
+    if ill := illness_lines(meta, f"{y['year']}-01-01", f"{y['year']}-12-31"):
+        out.append(f"## Illness\n\n{ill}\n")
     out.append("## Strength by month\n\n")
     if not st:
         out.append("_no strength data recorded in this year_\n")

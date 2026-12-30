@@ -62,3 +62,12 @@ def test_index_md_matches_payload():
     assert f"{st['sessions_week']} of {st['target_sessions']} sessions this week" in md
     rd = i["health"]["readiness"]
     assert (("Done" if rd.get("done") else rd["label"]) + "**") in md
+
+
+def test_illness_lines_overlap_and_open_end():
+    meta = {"illnesses": [{"start": "2025-12-29", "end": "2026-01-02", "kind": "Grippe", "note": None},
+                          {"start": "2026-03-01", "end": None, "kind": "Erkältung", "note": "Husten"}]}
+    assert render_md.illness_lines(meta).splitlines() == ["- 2026-03-01 – now: Erkältung (Husten)", "- 2025-12-29 – 2026-01-02: Grippe"]
+    assert "Grippe" in render_md.illness_lines(meta, "2025-01-01", "2025-12-31") and "Grippe" in render_md.illness_lines(meta, "2026-01-01", "2026-12-31")
+    assert "Erkältung" not in render_md.illness_lines(meta, "2025-01-01", "2025-12-31")
+    assert render_md.illness_lines({}) == ""

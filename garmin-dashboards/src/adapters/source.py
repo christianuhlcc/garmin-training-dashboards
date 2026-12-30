@@ -344,6 +344,15 @@ def load_strength_sets() -> pd.DataFrame:
     return df[STRENGTH_COLS]
 
 
+def load_illnesses() -> list[dict]:
+    """Illness log (../illness_import.py), oldest first: [{start, end, kind, note}], end None = still ill."""
+    if not _has_table("illnesses"):
+        return []
+    with connect() as con:
+        rows = con.execute("SELECT start_date, end_date, kind, note FROM illnesses ORDER BY start_date").fetchall()
+    return [dict(zip(("start", "end", "kind", "note"), r)) for r in rows]
+
+
 def load_weekly_reviews(limit: int = 26) -> list[dict]:
     """AI weekly reviews written by ../weekly_review.py (newest first)."""
     if not _has_table("weekly_reviews"):

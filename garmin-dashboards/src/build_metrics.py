@@ -1010,7 +1010,7 @@ def main():
 
     meta = {"generated_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "data_through": data_through,
             "stale": (today - data_through).days > 3, "today": today, "first_day": first_day,
-            "ranges": RANGES, "default_range": "3m"}
+            "ranges": RANGES, "default_range": "3m", "illnesses": src.load_illnesses()}  # shaded in every chart with a date axis
     for p in (cycling_payload, strength_payload, health_payload):
         p["meta"] = meta
     attn = attention.build(health_summary.pop("header"), cyc_extra["summary"], str_summary, today, health_summary)

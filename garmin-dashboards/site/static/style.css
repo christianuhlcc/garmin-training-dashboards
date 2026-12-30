@@ -13,7 +13,7 @@
   --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
   --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
   --neutral: #b9b8b0;
-  --band: rgba(137, 135, 129, 0.16);
+  --band: rgba(137, 135, 129, 0.16); --ill: rgba(98, 80, 214, 0.14);
   --seq-0: #ecebe6; --seq-1: #cde2fb; --seq-2: #9ec5f4; --seq-3: #6da7ec; --seq-4: #3987e5; --seq-5: #256abf; --seq-6: #184f95;
   --over: #eb6834;
   --good: #0ca30c; --warning: #fab219; --serious: #ec835a; --critical: #d03b3b;
@@ -30,7 +30,7 @@
     --border: rgba(255, 255, 255, 0.10);
     --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
     --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
-    --neutral: #55554f; --band: rgba(195, 194, 183, 0.13);
+    --neutral: #55554f; --band: rgba(195, 194, 183, 0.13); --ill: rgba(144, 133, 233, 0.22);
     --seq-0: #2a2a28; --seq-1: #104281; --seq-2: #184f95; --seq-3: #1c5cab; --seq-4: #2a78d6; --seq-5: #5598e7; --seq-6: #9ec5f4;
     --over: #d95926; --good-text: #0ca30c; --bad-text: #e66767; --focus: #5598e7;
   }
@@ -42,7 +42,7 @@
   --border: rgba(255, 255, 255, 0.10);
   --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
   --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
-  --neutral: #55554f; --band: rgba(195, 194, 183, 0.13);
+  --neutral: #55554f; --band: rgba(195, 194, 183, 0.13); --ill: rgba(144, 133, 233, 0.22);
   --seq-0: #2a2a28; --seq-1: #104281; --seq-2: #184f95; --seq-3: #1c5cab; --seq-4: #2a78d6; --seq-5: #5598e7; --seq-6: #9ec5f4;
   --over: #d95926; --good-text: #0ca30c; --bad-text: #e66767; --focus: #5598e7;
 }
@@ -253,6 +253,7 @@ table.data td.wrap { white-space: normal; min-width: 150px; }
 .rd-plan-meta { color: var(--ink-2); font-size: 13.5px; }
 .rd-plan-muscles { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 6px; }
 .rd-muscle { font-size: 12.5px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.ill-note { margin: 0 0 10px; color: var(--ink-2); }
 .rd-hold { border-color: var(--warning); }
 .rd-plan-action { margin: 0; font-size: 14px; max-width: 75ch; text-wrap: pretty; }
 .wo { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
@@ -398,5 +399,5 @@ table.data.weekly th.grp { text-align: center; border-bottom: 1px solid var(--gr
 table.data.weekly td.num.dim, table.data.weekly td.dim { color: var(--muted); }
 table.data.weekly tr.current td { background: var(--surface-2); }
 table.data.weekly th[rowspan] { vertical-align: bottom; }
-.legend-note .key { display: inline-block; width: 10px; height: 8px; border-radius: 2px; margin-right: 4px; }
+.legend-note .key, .ill-note .key { display: inline-block; width: 10px; height: 8px; border-radius: 2px; margin-right: 4px; }
 .chart.strip + .chart.strip { border-top: 1px solid var(--grid); margin-top: 6px; }

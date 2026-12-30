@@ -22,7 +22,7 @@ PAGES = {
     "strength": "Strength: progression status per lift (progressing / flat / regressing / rebuilding / restart / new) with the last 4 top sets "
                 "and e1RM, weekly hard sets per muscle, the muscle map, sessions of the last 28 days, personal records.",
     "health": "Health: HRV, resting HR, sleep, stress, body battery, respiration vs personal baseline; last 14 days; sleep need and debt; "
-              "weight; VO2 max; steps.",
+              "weight; VO2 max; steps; illness log.",
     "cycling": "Cycling: fitness (CTL), weekly volume and load vs recent range, intensity distribution, power and eFTP, best efforts, "
                "segments, long rides, year totals.",
     "reviews": "Weekly AI reviews of finished weeks: headline, summary, ratings, highlights, concerns, recommendations.",

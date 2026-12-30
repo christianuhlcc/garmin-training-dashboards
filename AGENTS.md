@@ -12,6 +12,7 @@ into a local SQLite database. Use this file to understand what is where before q
 | `sync.sh` | Wrapper: creates `.venv` with `fitdecode` if needed, then runs `garmin_sync.py`. |
 | `weekly_review.py` | Once per completed ISO week: builds a brief (`garmin-dashboards/src/weekly_brief.py`), asks `claude -p` with the skill `.claude/skills/weekly-training-review` and stores the review in table `weekly_reviews` + `data/weekly_reviews/<week>.{md,json}`. Run with `garmin-dashboards/.venv/bin/python`. Sends the brief to Anthropic. |
 | `notes_import.py` | Parses the hand-written strength log in Apple Notes ("Workout 2026") into `manual_*` tables. Called by the sync, or runnable on its own. |
+| `illness_import.py` | Parses the illness log, one Apple Note per year ("Krank 2026"), into table `illnesses`. The server runs it on every sync. |
 | `fitbod_import.py`, `workout_app_import.py` | One-off imports of older strength logs into the same `manual_*` tables: Fitbod CSV (`source='fitbod'`, 2025) and a workout app's SQLite backup (`source='workout_app'`, 2019-01 to 2024-04, with gaps). Each replaces only its own rows. |
 | `data/imports/garmin_rebuilt_2026.txt` | Sessions without a note, rebuilt by hand from Garmin's recorded sets, in note notation (gitignored; only sets whose exercise was clear). Import: `python notes_import.py --file data/imports/garmin_rebuilt_2026.txt --title "Garmin rebuilt 2026"` (replaces only its own rows). Don't also add these dates to the Apple Note. |
 | `deploy/` | Hosting on the shopmate EC2 instance: nginx snippet, setup, systemd job, Mac push, deploy + secrets scripts. See `deploy/README.md`. |
@@ -163,6 +164,22 @@ SELECT workout_date, SUM(reps) FROM manual_sets WHERE exercise = 'Pull-up' GROUP
 When the user says they did a workout, check the note-derived tables first. If a session looks wrong, compare
 `manual_sets.line_raw` / `manual_workouts.raw_block` with `notes/workout_2026.txt`. Fixes belong in the
 parser (`notes_import.py`), never in hand-edited rows, because every import replaces all rows of a note.
+
+### Illness log (Apple Notes)
+
+One note per year, titled `Krank <year>`, one line per illness in any order. Source of truth for table `illnesses`:
+
+```
+3.2 - 9.2 Erkältung        from - to, both days included
+3.2 - Erkältung            still ill (no end yet); "seit 3.2 Erkältung" works too
+3.2 Migräne                one day
+? 3.2 - 9.2 Grippe         not sure: ignored until the "?" is gone
+```
+
+`illnesses`: `source` (note title), `start_date`, `end_date` (NULL = still ill), `kind` (free text), `note` (text after a comma or in
+brackets), `line_raw`. A range over New Year stays in the note of the year it started. Implausible lines (future start, more
+than 180 days) are reported in the log and skipped. The dashboards shade these days in every chart with a date axis;
+`health.md` and `year-<year>.md` list them. They have **no effect** on baselines, readiness or the next workout.
 
 ### Weekly reviews
 

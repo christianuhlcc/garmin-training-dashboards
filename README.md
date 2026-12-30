@@ -20,6 +20,7 @@ purpose, so an agent can do most of that rebuild.
 
 ```
  Garmin Personal API ──► garmin_sync.py ──┐
+ Apple Note "Krank"    ──► illness_import.py ┤
  Apple Note "Workout"  ──► notes_import.py ──┼──► garmin.db (SQLite)  ──► src/adapters/source.py (read-only)
  Fitbod CSV export   ──► fitbod_import.py ─┘                                │
  Strava archive (zip) ─────────────────────► src/adapters/strava_archive.py ┤

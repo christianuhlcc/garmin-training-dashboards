@@ -8,6 +8,7 @@
 1. Pull: the server's nightly snapshot (S3, backup/garmin.db.gz + data/fit) replaces the local garmin.db, so local
    queries, the local dashboards and the weekly brief see the server's data. Local writes to garmin.db are discarded.
 2. Note: the Apple Note "Workout 2026" (read via osascript) -> PUT https://<domain>/inbox/workout_2026.txt.
+   The illness notes "Krank <year>" go the same way -> /inbox/krank_<year>.txt.
 3. Review: weekly_review.py (Claude CLI, ~$1) for the last complete week if it has none yet -> PUT /inbox/review.json.
 Each upload makes the server sync + rebuild (systemd path unit). The site password comes from the Keychain
 (deploy/set-secrets.sh), the bucket from SSM (/garmin/prod/BUCKET), via the AWS CLI.
@@ -29,6 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
+import illness_import  # noqa: E402
 import notes_import  # noqa: E402
 
 NOTE_TITLE = "Workout 2026"
@@ -115,11 +117,20 @@ def main() -> int:
         for p in sorted(new)[-1:]:
             put(base, auth, "review.json", p.read_bytes())
 
+    notes_import.NOTES_DIR.mkdir(exist_ok=True)
+    try:
+        for title, body in illness_import.read_notes():
+            name = title.lower().replace(" ", "_") + ".txt"
+            if body.strip():
+                (notes_import.NOTES_DIR / name).write_text(body)
+                put(base, auth, name, body.encode())
+    except Exception as e:  # never keep the workout note from being pushed
+        log(f"illness notes failed: {e}"); status = 1
+
     notes = [(t, txt) for t, txt in notes_import.read_apple_notes(NOTE_TITLE.lower()) if t == NOTE_TITLE]
     if not notes:
         log(f"no Apple Note titled '{NOTE_TITLE}'"); return 1
     text = notes[0][1]
-    notes_import.NOTES_DIR.mkdir(exist_ok=True)
     (notes_import.NOTES_DIR / NOTE_UPLOAD).write_text(text)
     put(base, auth, NOTE_UPLOAD, text.encode())
 
