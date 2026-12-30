@@ -212,11 +212,12 @@
   root.appendChild(grid);
 
   const liftTitle = (ex) => ex + (S.e1rm[ex].bodyweight ? " (incl. bodyweight)" : "") + " · kg";
-  /** The lifts with an e1RM in the window, most sessions first: the top six, or all that train the selected muscle. */
+  const PINNED = ["Back Squat"];  // always shown when trained in the window: legs come up once a round, so they miss the top six
+  /** The lifts with an e1RM in the window, most sessions first: the top six plus PINNED, or all that train the selected muscle. */
   const liftsIn = (win) => {
     const n = (ex) => S.e1rm[ex].points.filter((x) => within(x[0], win)).length;
     const trained = Object.keys(S.e1rm).filter((ex) => n(ex)).sort((a, b) => n(b) - n(a) || a.localeCompare(b));
-    return selected ? trained.filter((ex) => (M.exercise_muscles[ex] || {})[selected]) : trained.slice(0, 6);
+    return selected ? trained.filter((ex) => (M.exercise_muscles[ex] || {})[selected]) : trained.filter((ex, i) => i < 6 || PINNED.includes(ex));
   };
   /** One lift's e1RM chart: a dot per session, a line for the best of 3. */
   const e1rmOption = (ctx, ex, win, extra, dots = {}) => {
@@ -236,7 +237,7 @@
   // ---------------------------------------------------------------- 2 e1RM small multiples (+ 9 bodyweight)
   {
     const p = D.panel(grid, { id: "e1rm", title: "Estimated 1RM per lift", full: true,
-      caption: "Estimated one-rep max per session for the six lifts you trained most in the period shown, or the lifts for the muscle selected on the map.",
+      caption: "Estimated one-rep max per session for the six lifts you trained most in the period shown plus the back squat, or the lifts for the muscle selected on the map.",
       method: "Dots = best e1RM of each session (Epley), line = rolling best of the last 3 sessions; it stops where a lift paused for more than 6 weeks. " +
         `Pull-ups use bodyweight (${D.fmt(S.notes.bodyweight_kg, 1)} kg, last weigh-in) plus added load.` });
     const box = D.el("div", { style: "display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px" });
@@ -281,7 +282,7 @@
   // ---------------------------------------------------------------- 2b e1RM, all years: one wide strip per lift
   {
     const p = D.panel(grid, { id: "e1rm-all", title: "Estimated 1RM, all time", full: true,
-      caption: "Every session since the first logged one, whatever the date range: your six most-trained lifts, or the lifts for the muscle selected on the map.",
+      caption: "Every session since the first logged one, whatever the date range: your six most-trained lifts plus the back squat, or the lifts for the muscle selected on the map.",
       method: "Same numbers as above. All strips share one time axis, so the years line up; each has its own kg scale. Gaps are breaks of more than 6 weeks." });
     const box = D.el("div");
     p.body.appendChild(box);
