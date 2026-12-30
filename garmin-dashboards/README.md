@@ -72,6 +72,8 @@ It uses rules only, no LLM. Output: the card on the Overview (full / light switc
 
 - After an increase the target is a range (`4×8–10`): the first number is the minimum. The copied line keeps the minimum
   (`4x8`), because the note import has to read it. It has no date on purpose: a dated entry counts as a finished session.
+- The muscle chips on the card show what the planned exercises mainly work. A `hold` gets its own chip without a check mark;
+  without a plan every muscle of the split group is listed.
 - The light version has about 2 fewer sets and never more weight than last time. It is preselected when readiness says *easy*.
 - Each exercise is tracked per split day (lateral raises are weaker late in a push day). Sessions of other days count only
   while there is none of the planned day.

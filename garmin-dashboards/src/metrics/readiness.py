@@ -215,6 +215,7 @@ def plan(nxt: dict | None, verdict_key: str) -> dict | None:
             parts.append(f"{', '.join(slip)} slipping: repeat the last weight and aim to match its reps")
         hint = ". ".join(parts) + "."
     return {"type": nxt["type"], "title": t, "targets": tgt, "since": since, "muscles": musc, "status": status,
+            "holds": [f"{h}: hold weight" for h in nxt.get("holds") or []],
             "action": action, "hint": hint, "last_of_type": nxt["last_of_type"]}
 
 

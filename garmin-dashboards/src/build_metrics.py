@@ -690,7 +690,7 @@ def build_strength(cfg: dict, enriched: pd.DataFrame, sets: pd.DataFrame, weight
                "rounds_week": rounds_week, "split": split, "target_sessions": target_sessions, "last_by_type": last_by_type,
                "flat_lifts": [r["exercise"] for r in prog if r["status"] == "flat"],
                "regressing_lifts": [r["exercise"] for r in prog if r["status"] == "regressing"],
-               "next_session": st.next_session(split, logged[["date", "type"]], mr, emap, prog, today)}
+               "next_session": st.next_session(split, logged[["date", "type"]], mr, emap, prog, today, cfg["strength"].get("plan"))}
     wk = w["date"].map(lambda d: pd.Timestamp(common.week_start(d)))
     summary["_weekly"] = pd.DataFrame({"sessions": logged.groupby("week").size(), "hard_sets": w.groupby(wk).size()})
     # year files only: note log first, Garmin without a note as a fallback (metrics/years.py)
