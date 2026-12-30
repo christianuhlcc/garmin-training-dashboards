@@ -48,7 +48,7 @@ exercises:
   # single leg (balance work after injury); dumbbells per hand; load = added weight only, bodyweight not counted
   Split Squat:                {pattern: squat,           muscles: {quads: 1.0, glutes: 1.0, adductors: 0.5}}
   Deadlift:                   {pattern: hinge,           muscles: {hamstrings: 1.0, glutes: 1.0, lower_back: 1.0, quads: 0.5, traps: 0.5, forearms: 0.5}}
-  Romanian Deadlift:          {pattern: hinge,           muscles: {hamstrings: 1.0, glutes: 0.5, lower_back: 0.5}}
+  Romanian Deadlift:          {pattern: hinge,           muscles: {hamstrings: 1.0, glutes: 0.5, lower_back: 1.0}}
   Crunch:                     {pattern: core,            muscles: {abs: 1.0}}   # no load: counts sets only
   # added with the Fitbod import (2025-05..11); bodyweight flag only where bodyweight is most of the load
   Hip Thrust:                 {pattern: hinge,           muscles: {glutes: 1.0, hamstrings: 0.5, quads: 0.5}}
